@@ -90,3 +90,42 @@ def detect_input_type(text: str, filename: str = None) -> InputType:
 
     # When Determination isnt possible -then flag as unknown for the caller to hangle 
     return InputType.UNKNOWN
+
+
+# ---------------------------------------------------------------------------
+# INPUT VALIDATION
+# ---------------------------------------------------------------------------
+def validate_input(text: str,filename: str= None, file_size_bytes: int = 0) -> dict:
+    """"
+    Checks if the input is safe to process before it is touched. 
+    Returns a dictionary with 'valid' (bool) and 'error' (str or None).
+
+    Args:
+    texts:              this raw input is a user submission
+    filename:           This has an optional file name if the user uploads a file 
+    file_size_bytes:    shows the file size in bytes, (0 if no file is present)
+
+    Returns:
+    {"valid": True, "error": None} if input passes all the checks
+    {"valid": False, "error": "reason"} if the input fails its checks
+    """
+
+    #reject when completely emput input
+    if not text or not text.strip():
+        return {"valid": False, "error": f"Input cannot be empty."}
+    #Reject input that exceeds the maximum text length
+    if len(text) > MAX_TEXT_LENGTH:
+        return {"valid": False, "error": f"Input lenth too long."}
+
+    #If file is uploaded, check the allowed extensions
+    if filename:
+        ext = "." + filename.strip().lower().rsplit(".",1)[-1]
+        if ext not in ALLOWED_FILE_EXTENSION:
+            return {"valid": False, "error": f"File type '{ext}' not supported. Use only allowed file types. Allowed: eml, .pdf, .txt"}
+
+    ###when file uploaded check sizing limit.
+    if file_size_bytes > MAX_FILE_SIZE_BYTES:
+        return {"valid":False, "error": f"File size too large. Please ensure file is not larger than {MAX_FILE_SIZE_BYTES}MB."}
+
+    ## Input passes all checks then...
+    return {"valid": True, "error": None}
