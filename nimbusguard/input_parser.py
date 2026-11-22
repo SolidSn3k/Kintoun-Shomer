@@ -125,7 +125,45 @@ def validate_input(text: str,filename: str= None, file_size_bytes: int = 0) -> d
 
     ###when file uploaded check sizing limit.
     if file_size_bytes > MAX_FILE_SIZE_BYTES:
-        return {"valid":False, "error": f"File size too large. Please ensure file is not larger than {MAX_FILE_SIZE_BYTES}MB."}
+        return {"valid":False, "error": f"File size too large. Please ensure file is not larger than {MAX_FILE_SIZE_MB}MB."}
 
     ## Input passes all checks then...
     return {"valid": True, "error": None}
+
+# ---------------------------------------------------------------------------
+# URL PARSING
+# ---------------------------------------------------------------------------
+
+def parse_url(url: str) -> dict:
+    """
+    Break a URL into it part for static analysis
+    NEVER connecting to the URL -- inspections only (FR-19)
+
+    Args:
+        url: a web address string starting with http:// or https://
+
+    Reurns:
+        a dictionary containing the URL's individual components
+    """
+    #Use of Pythons built in url parser to split the URL in to components
+    parsed = urlparse(url)
+
+    #extraction of the domanin without 'www.' prefix to look cleaner for analysis
+    #hostname drops any port (e.g. :8080) so IP addresses with ports are still detected
+    domain = (parsed.hostname or "").removeprefix("www.")
+
+    #chek the scheme if one on the allowed list is present(http or https only)
+    scheme_is_safe = parsed.scheme in ALLOWED_URL_SCHEMES
+
+    #Build and then return to a diction a of all URL parts
+    return {
+         "original_url":  url,                  # The full URL as submitted
+        "scheme":        parsed.scheme,         # http or https
+        "domain":        domain,                # e.g. paypal-secure.ru this is testing phising sites
+        "path":          parsed.path,           # e.g. /login/verify
+        "query_params":  parsed.query,          # e.g. token=abc123
+        "fragment":      parsed.fragment,       # e.g. #section (after the #)
+        "scheme_is_safe": scheme_is_safe,       # False if not http/https this will flag if it is not either of those (ex:ftp:// or  javascript://)
+        "has_ip_address": domain.replace(".", "").isdigit(),  # True if domain is a raw IP Legitimate sites only use domainames not IPaddresses.
+        "subdomain_count": domain.count("."),   # High count = suspicious login.verify.account.paypal.re includes many dots indicating a red flag
+    }
