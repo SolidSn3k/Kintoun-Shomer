@@ -59,13 +59,26 @@ BASELINE_RULES = {
             "mitre_id":    "T1566",
             "explanation": "This message contains urgent language commonly used in phishing."
         },
+        ##Personal Health Identifier PHI, Personal Identifying Information PII, 
         "NG-R002": {
-            "description": "",
-            "severity":    Severity.LOW,
-            "patterns":    [r""],
-            "confidence":  0.0,
-            "mitre_id":    "",
-            "explanation": ""
+            "description": "sensistive information request",
+            "severity":    Severity.HIGH,
+            "patterns":    [r"\benter your password\b",
+                            r"\bconfirm your password\b",
+                            r"\bverify your account number\b",
+                            r"\bconfirm your card number\b",
+                            r"\bprovide your soccial secuirty\b",
+                            r"\bsend verification code\b",
+                            r"\bverify with your date of birth\b",
+                            r"\blist names of your close relatives\b",
+                            r"\bplease reply with the security code\b"
+                            r"\banswers to your security questions\b",
+                            r"\bconfirm your unique identifier\b",
+                            r"\bverify with your unique identifier\b",
+                            r"\bprovide your unique identifier\b",],
+            "confidence":  0.75,
+            "mitre_id":    "t1566.002",
+            "explanation": "the message is asking for sensitive information like PHI PII or other personal identifiers"
         },
         "NG-R003": {
             "description": "",
