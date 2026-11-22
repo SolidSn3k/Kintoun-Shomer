@@ -52,33 +52,33 @@ BASELINE_RULES = {
                             r"\bif you do not respond\b",
                             r"\bverify your account within 24 hours\b",
                             r"\brespond now or face consequences\b",
-                            r"\byou have only 2 hours to reset your password\b"
-                            ,r"\byour subscription will expire tonight\b",
+                            r"\byou have only 2 hours to reset your password\b",
+                            r"\byour subscription will expire tonight\b",
                             r"\byou are under investigation\b"],
             "confidence":  0.5,
             "mitre_id":    "T1566",
             "explanation": "This message contains urgent language commonly used in phishing."
         },
-        ##Personal Health Identifier PHI, Personal Identifying Information PII, 
+        ##Protected Health Information (PHI), Personally Identifiable Information (PII)
         "NG-R002": {
-            "description": "sensistive information request",
+            "description": "Sensitive information request",
             "severity":    Severity.HIGH,
             "patterns":    [r"\benter your password\b",
                             r"\bconfirm your password\b",
                             r"\bverify your account number\b",
                             r"\bconfirm your card number\b",
-                            r"\bprovide your soccial secuirty\b",
+                            r"\bprovide your social security\b",
                             r"\bsend verification code\b",
                             r"\bverify with your date of birth\b",
                             r"\blist names of your close relatives\b",
-                            r"\bplease reply with the security code\b"
+                            r"\bplease reply with the security code\b",
                             r"\banswers to your security questions\b",
                             r"\bconfirm your unique identifier\b",
                             r"\bverify with your unique identifier\b",
                             r"\bprovide your unique identifier\b",],
             "confidence":  0.75,
-            "mitre_id":    "t1566.002",
-            "explanation": "the message is asking for sensitive information like PHI PII or other personal identifiers"
+            "mitre_id":    "T1566.002",
+            "explanation": "The message is asking for sensitive information like PHI, PII, or other personal identifiers."
         },
         "NG-R003": {
             "description": "",

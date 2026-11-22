@@ -1,1 +1,1 @@
-print ("Nimbus gguard development environment is operational")
+print ("Nimbus Guard development environment is operational")
