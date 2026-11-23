@@ -54,7 +54,11 @@ BASELINE_RULES = {
                             r"\brespond now or face consequences\b",
                             r"\byou have only 2 hours to reset your password\b",
                             r"\byour subscription will expire tonight\b",
-                            r"\byou are under investigation\b"],
+                            r"\byou are under investigation\b",
+                            r"\bpaid on or before\b",
+                            r"\blate penalty\b",
+                            r"\bno point will be charged\b",
+                            r"\badded for each day\b",],
             "confidence":  0.5,
             "mitre_id":    "T1566",
             "explanation": "This message contains urgent language commonly used in phishing."
@@ -80,36 +84,42 @@ BASELINE_RULES = {
             "mitre_id":    "T1566.002",
             "explanation": "The message is asking for sensitive information like PHI, PII, or other personal identifiers."
         },
+        #needs email headers inputed 
         "NG-R003": {
-            "description": "",
-            "severity":    Severity.LOW,
-            "patterns":    [r""],
-            "confidence":  0.0,
-            "mitre_id":    "",
-            "explanation": ""
+            "description": "Impersonation found in email headers where the dispay name and email address is mismatched",
+            "severity":    Severity.HIGH,
+            "patterns":    [r"\bsecure \b",],
+            "confidence":  0.5,
+            "mitre_id":    "T1566",
+            "explanation": "the email address found in the headers does not match what is shown in the display name"
         },
+        #need to include pattern
         "NG-R004": {
-            "description": "",
-            "severity":    Severity.LOW,
+            "description": "this is the misleading URL ",
+            "severity":    Severity.HIGH,
             "patterns":    [r""],
-            "confidence":  0.0,
-            "mitre_id":    "",
-            "explanation": ""
-        },
+            "confidence":  0.85,
+            "mitre_id":    "T1566.002",
+            "explanation": "the link posted directs you to a different location which is commonly used by scammers"
+        },#stub here 
         "NG-R005": {
-            "description": "",
-            "severity":    Severity.LOW,
-            "patterns":    [r""],
-            "confidence":  0.0,
-            "mitre_id":    "",
-            "explanation": ""
+            "description": "lookalike domain names otherwise known as typosquatting immitating trusted brands",
+            "severity":    Severity.HIGH,
+            "patterns":    [],
+            "confidence":  0.85,
+            "mitre_id":    "T1566.002",
+            "explanation": "Scammers use methods like Paypa1.com, g00gle, PayPal-secure to immitate trusted brands"
         },
         "NG-R006": {
-            "description": "",
-            "severity":    Severity.LOW,
-            "patterns":    [r""],
+            "description": "Unexpected attachment found in email received",
+            "severity":    Severity.MEDIUM,
+            "patterns":    [r"\bsee attached invoice\b",
+                            r"\bcheck the reciept attachment\b",
+                            r"\bview evidence in the attachement\b",
+                            r"\bto see more details\b",
+                            r"\bvie wthe citation\b",],
             "confidence":  0.0,
-            "mitre_id":    "",
+            "mitre_id":    "T1566.001",
             "explanation": ""
         },
         "NG-R007": {
