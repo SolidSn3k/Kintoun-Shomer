@@ -4,6 +4,9 @@ detector.py
 Rule-based detection engine for Nimbus Guard.
 It reports the findings only.
 Risk scoring lives in scorer.py.
+
+Rule sources (see report, Chapter: Research):
+    CISA, NIST TN 2276 (Phish Scale), FBI/IC3, FTC, MITRE ATT&CK T1566, OWASP
 """
 
 
@@ -13,7 +16,12 @@ from dataclasses import dataclass
 ##enum will lock the severity to exactly four options so no rule can
 ##accidentally use typos like hihg instead of high
 from enum import Enum
+import json   ##reads the optional definitions file -- data, never code, so loading it can't run anything
 import re   ##regular expressions for matching rule patterns
+from pathlib import Path   ##handles file paths safely on Windows and Linux
+from urllib.parse import urlparse   ##splits URLs into parts WITHOUT connecting to them (FR-19)
+
+from .input_parser import parse_url   ##reuse the parser so URLs are broken down the same way everywhere
 
 # ---------------------------------------------------------------------------
 # SEVERITY LEVELS
@@ -36,15 +44,34 @@ class Finding:
     confidence: float
     mitre_id: str
     explanation: str
+
+# ---------------------------------------------------------------------------
+# RULE TYPES
+# Not every rule can be a regex. Each rule says WHERE its evidence comes
+# from so the right check function runs it:
+#   text      -> regex patterns on the message body      (check_text)
+#   url       -> structure of a parsed URL               (check_url)
+#   header    -> the email From: line                    (check_sender)
+#   composite -> built from other findings               (check_composites)
+#   intel     -> a local threat-intel list, time-limited (check_threat_intel)
+#
+# RULE LIFECYCLE (from my research):
+#   proposed -> experimental -> validated -> production -> deprecated -> retired
+# Rules start as "experimental" until they are tested against a dataset.
+# ---------------------------------------------------------------------------
+
 # ---------------------------------------------------------------------------
 # baseline rule set
 # baseline _ rules equals curly braces
 # ---------------------------------------------------------------------------
 
 BASELINE_RULES = {
+        #Source: CISA, NIST Phish Scale (time pressure), FTC
         "NG-R001": {
             "description": "Urgency or time pressure language",
             "severity":    Severity.LOW,
+            "rule_type":   "text",
+            "status":      "experimental",
             "patterns":    [r"\bact now\b",
                             r"\bimmediately\b",
                             r"\bfinal warning\b",
@@ -64,9 +91,12 @@ BASELINE_RULES = {
             "explanation": "This message contains urgent language commonly used in phishing."
         },
         ##Protected Health Information (PHI), Personally Identifiable Information (PII)
+        #Source: CISA, NIST Phish Scale, FBI/IC3
         "NG-R002": {
             "description": "Sensitive information request",
             "severity":    Severity.HIGH,
+            "rule_type":   "text",
+            "status":      "experimental",
             "patterns":    [r"\benter your password\b",
                             r"\bconfirm your password\b",
                             r"\bverify your account number\b",
@@ -84,153 +114,274 @@ BASELINE_RULES = {
             "mitre_id":    "T1566.002",
             "explanation": "The message is asking for sensitive information like PHI, PII, or other personal identifiers."
         },
-        #needs email headers inputed 
+        #needs email headers -- checked by check_sender(), not by text patterns
+        #a text pattern here would fire on any message containing the word, so patterns stay empty
+        #Source: CISA, NIST Phish Scale, FBI/IC3
         "NG-R003": {
-            "description": "Impersonation found in email headers where the dispay name and email address is mismatched",
+            "description": "Impersonation found in email headers where the display name and email address are mismatched",
             "severity":    Severity.HIGH,
-            "patterns":    [r"\bsecure \b",],
-            "confidence":  0.5,
+            "rule_type":   "header",
+            "status":      "experimental",
+            "patterns":    [],
+            "confidence":  0.7,
             "mitre_id":    "T1566",
-            "explanation": "the email address found in the headers does not match what is shown in the display name"
+            "explanation": "The email address found in the headers does not match what is shown in the display name."
         },
-        #need to include pattern
+        #url rule -- checked by check_url()
+        #Source: CISA, NIST Phish Scale (hidden destination), FBI/IC3, OWASP
         "NG-R004": {
-            "description": "this is the misleading URL ",
+            "description": "Misleading URL that hides its real destination",
             "severity":    Severity.HIGH,
-            "patterns":    [r""],
-            "confidence":  0.85,
-            "mitre_id":    "T1566.002",
-            "explanation": "the link posted directs you to a different location which is commonly used by scammers"
-        },#stub here 
-        "NG-R005": {
-            "description": "lookalike domain names otherwise known as typosquatting immitating trusted brands",
-            "severity":    Severity.HIGH,
+            "rule_type":   "url",
+            "status":      "experimental",
             "patterns":    [],
             "confidence":  0.85,
             "mitre_id":    "T1566.002",
-            "explanation": "Scammers use methods like Paypa1.com, g00gle, PayPal-secure to immitate trusted brands"
+            "explanation": "The link posted directs you to a different location than it appears to, which is commonly used by scammers."
         },
+        #url rule -- checked by check_url()
+        #Source: NIST Phish Scale, FBI/IC3, MITRE
+        "NG-R005": {
+            "description": "Lookalike domain names, otherwise known as typosquatting, imitating trusted brands",
+            "severity":    Severity.HIGH,
+            "rule_type":   "url",
+            "status":      "experimental",
+            "patterns":    [],
+            "confidence":  0.85,
+            "mitre_id":    "T1566.002",
+            "explanation": "Scammers use domains like Paypa1.com, g00gle, or PayPal-secure to imitate trusted brands."
+        },
+        #Source: CISA, NIST Phish Scale, MITRE T1566.001
         "NG-R006": {
             "description": "Unexpected attachment found in email received",
             "severity":    Severity.MEDIUM,
+            "rule_type":   "text",
+            "status":      "experimental",
             "patterns":    [r"\bsee attached invoice\b",
-                            r"\bcheck the reciept attachment\b",
-                            r"\bview evidence in the attachement\b",
+                            r"\bcheck the receipt attachment\b",
+                            r"\bview evidence in the attachment\b",
                             r"\bto see more details\b",
-                            r"\bvie wthe citation\b",],
-            "confidence":  0.0,
+                            r"\bview the citation\b",
+                            #macro prompts are how many malicious Office attachments run their code
+                            r"\benable (macros|content|editing)\b",],
+            "confidence":  0.5,
             "mitre_id":    "T1566.001",
-            "explanation": ""
+            "explanation": "The message pushes you to open an attachment you weren't expecting, a common way to deliver malware."
         },
+        #FTC: no legitimate business or agency demands payment in gift cards
+        #T1657 = Financial Theft, the attacker's goal behind the phishing
         "NG-R007": {
-            "description": "",
-            "severity":    Severity.LOW,
-            "patterns":    [r""],
-            "confidence":  0.0,
-            "mitre_id":    "",
-            "explanation": ""
+            "description": "Gift card payment demand",
+            "severity":    Severity.CRITICAL,
+            "rule_type":   "text",
+            "status":      "experimental",
+            "patterns":    [r"\b(buy|purchase|pay with|pay in) (\w+ )?gift ?cards?\b",
+                            r"\b(itunes|google play|steam|apple|amazon|target) (gift )?cards?\b",
+                            r"\bscratch (off )?the back\b",],
+            "confidence":  0.85,
+            "mitre_id":    "T1657",
+            "explanation": "Demands for payment in gift cards are almost always scams. Gift cards are fast to cash out and hard to trace."
         },
+        #FTC: anyone who demands crypto payment is a scammer
         "NG-R008": {
-            "description": "",
-            "severity":    Severity.LOW,
-            "patterns":    [r""],
-            "confidence":  0.0,
-            "mitre_id":    "",
-            "explanation": ""
+            "description": "Cryptocurrency payment demand",
+            "severity":    Severity.HIGH,
+            "rule_type":   "text",
+            "status":      "experimental",
+            #a bare word like "bitcoin" could appear in a news article, so these require a payment action
+            "patterns":    [r"\b(pay|send|deposit|transfer)\b.{0,30}\b(bitcoin|btc|ethereum|eth|usdt|tether|crypto(currency)?)\b",
+                            r"\bbitcoin atm\b",
+                            r"\b(wallet address|scan the qr code to pay)\b",],
+            "confidence":  0.75,
+            "mitre_id":    "T1657",
+            "explanation": "Scammers demand cryptocurrency because payments can't be reversed and are hard to trace."
         },
+        #FTC + FBI IC3 (business email compromise)
         "NG-R009": {
-            "description": "",
-            "severity":    Severity.LOW,
-            "patterns":    [r""],
-            "confidence":  0.0,
-            "mitre_id":    "",
-            "explanation": ""
+            "description": "Wire transfer or changed payment instructions",
+            "severity":    Severity.HIGH,
+            "rule_type":   "text",
+            "status":      "experimental",
+            "patterns":    [r"\bwire (transfer|the (money|funds|payment))\b",
+                            r"\b(new|updated|changed) (bank|banking|wire|payment) (details|instructions|information)\b",
+                            r"\b(swift|iban) (number|code)\b",],
+            "confidence":  0.7,
+            "mitre_id":    "T1657",
+            "explanation": "Requests to wire money or use new bank details are a hallmark of business email compromise."
         },
+        #composite rule -- checked by check_composites()
+        #fires only when an impersonated brand/authority appears AND a sensitive-action rule also fired,
+        #because naming a brand alone is normal but brand + "send gift cards" is a scam
+        #Source: FBI/IC3, FTC, MITRE
         "NG-R010": {
-            "description": "",
-            "severity":    Severity.LOW,
-            "patterns":    [r""],
-            "confidence":  0.0,
-            "mitre_id":    "",
-            "explanation": ""
+            "description": "Impersonation combined with a sensitive action request",
+            "severity":    Severity.CRITICAL,
+            "rule_type":   "composite",
+            "status":      "experimental",
+            #these patterns find the impersonated name; check_text() skips them because rule_type isn't "text"
+            "patterns":    [r"\b(irs|social security administration|fbi|medicare)\b",
+                            r"\b(paypal|microsoft|apple|amazon|netflix|bank of america|wells fargo|chase)\b",
+                            r"\b(it|help) ?desk\b",],
+            "requires_any": ["NG-R002", "NG-R007", "NG-R008", "NG-R009"],   #the "sensitive action" half
+            "confidence":  0.85,
+            "mitre_id":    "T1656",
+            "explanation": "The message claims to be a trusted organization and asks for money or sensitive information."
         },
+        #url rule -- checked by check_url()
+        #Source: CISA, OWASP
         "NG-R011": {
-            "description": "",
+            "description": "Shortened or obfuscated URL",
             "severity":    Severity.LOW,
-            "patterns":    [r""],
-            "confidence":  0.0,
-            "mitre_id":    "",
-            "explanation": ""
+            "rule_type":   "url",
+            "status":      "experimental",
+            "patterns":    [],
+            "confidence":  0.4,
+            "mitre_id":    "T1566.002",
+            "explanation": "Shortened links hide the real destination. Legitimate senders sometimes use them, so this is a supporting indicator only."
         },
-        "NG-R012": {   #url rule -- checked by check_url(), not by text patterns
+        #url rule -- checked by check_url(), not by text patterns
+        #Source: OWASP, FBI/IC3
+        "NG-R012": {
             "description": "Raw IP address used as destination",
             "severity":    Severity.MEDIUM,
+            "rule_type":   "url",
+            "status":      "experimental",
             "patterns":    [],
             "confidence":  0.7,
             "mitre_id":    "T1566.002",
             "explanation": "Legitimate sites use domain names, not raw IP addresses."
         },
+        #intel rule -- checked by check_threat_intel() against a LOCAL list only (FR-19: no lookups)
+        #"proposed" because there is no threat-intel data source yet
         "NG-R013": {
-            "description": "",
-            "severity":    Severity.LOW,
-            "patterns":    [r""],
-            "confidence":  0.0,
-            "mitre_id":    "",
-            "explanation": ""
+            "description": "Domain matches a known threat intelligence indicator",
+            "severity":    Severity.HIGH,
+            "rule_type":   "intel",
+            "status":      "proposed",
+            "patterns":    [],
+            "confidence":  0.9,
+            "mitre_id":    "T1566",
+            "explanation": "This domain appears on a list of known phishing or scam sites."
         },
+        #MITRE T1566.004 (spearphishing voice / callback phishing), FBI/IC3
         "NG-R014": {
-            "description": "",
-            "severity":    Severity.LOW,
-            "patterns":    [r""],
-            "confidence":  0.0,
-            "mitre_id":    "",
-            "explanation": ""
+            "description": "Instruction to call a phone number (callback phishing)",
+            "severity":    Severity.MEDIUM,
+            "rule_type":   "text",
+            "status":      "experimental",
+            "patterns":    [r"\bcall\b.{0,40}\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b",   #"call" followed by a US phone number
+                            r"\bto cancel,? (please )?call\b",
+                            r"\bcall (our|the) (billing|support|fraud|refund) (team|department|line)\b",],
+            "confidence":  0.55,
+            "mitre_id":    "T1566.004",
+            "explanation": "Callback scams get you to phone the attacker, who then talks you into paying or installing software."
         },
+        #composite rule -- checked by check_composites()
+        #NIST Phish Scale: more cues in one message = more likely phishing, even if each cue is weak
         "NG-R015": {
-            "description": "",
-            "severity":    Severity.LOW,
-            "patterns":    [r""],
-            "confidence":  0.0,
-            "mitre_id":    "",
-            "explanation": ""
+            "description": "Multiple independent phishing indicators",
+            "severity":    Severity.CRITICAL,
+            "rule_type":   "composite",
+            "status":      "experimental",
+            "patterns":    [],
+            "confidence":  0.8,
+            "mitre_id":    "T1566",
+            "explanation": "Several separate warning signs appear in the same message, which strongly suggests phishing."
         },
 }
+
+# ---------------------------------------------------------------------------
+# REFERENCE LISTS FOR URL AND HEADER RULES
+# Kept small on purpose -- add more as research expands.
+# ---------------------------------------------------------------------------
+
+#brand keyword -> real domains that brand owns. A domain that mentions the brand
+#but isn't one of these is a lookalike (NG-R005) or a spoofed sender (NG-R003).
+OFFICIAL_DOMAINS = {
+    "paypal":    ["paypal.com"],
+    "microsoft": ["microsoft.com", "live.com", "outlook.com", "office.com"],
+    "apple":     ["apple.com", "icloud.com"],
+    "amazon":    ["amazon.com"],
+    "google":    ["google.com", "gmail.com"],
+    "netflix":   ["netflix.com"],
+}
+
+#common link shorteners (NG-R011). They hide where the link really goes.
+URL_SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "cutt.ly", "rebrand.ly"}
+
+#characters scammers swap to fake a brand name (NG-R005). Undoing the swap reveals the brand.
+LOOKALIKE_SWAPS = {"0": "o", "1": "l", "3": "e", "5": "s", "rn": "m", "vv": "w"}
+
+MULTI_INDICATOR_THRESHOLD = 3     #NG-R015 fires at 3+ different rules (NIST multi-cue escalation)
+LOW_CONFIDENCE_THRESHOLD = 0.5    #FR-16: below this, the evidence is too weak to judge
+
+#finds http(s) links inside pasted email/SMS text so they get URL checks too
+URL_IN_TEXT = re.compile(r"https?://[^\s<>\"')]+", re.IGNORECASE)
+
 #-----------------------------------------------------------------------
 # DETECTION FUNCTIONS
 # ------------------------------------------------------------------------
 
-def check_text(text: str) -> list:
+def _make_finding(rule_id: str, matched_text: str, rules: dict = None) -> Finding:
+    """Build a Finding from a rule so every check fills in the fields the same way."""
+    rule = (rules or BASELINE_RULES)[rule_id]
+    return Finding(
+        rule_id=rule_id,
+        severity=rule["severity"],
+        description=rule["description"],
+        matched_text=matched_text,
+        confidence=rule["confidence"],
+        mitre_id=rule["mitre_id"],
+        explanation=rule["explanation"],
+    )
+
+
+def check_text(text: str, rules: dict = None) -> list:
     """
-    Run every baseline rule against the text and report what matched.
+    Run every text rule against the message and report what matched.
     Detection only -- scoring happens in scorer.py.
 
     Args:
-        text: normalized text from input_parser
+        text:  normalized text from input_parser
+        rules: optional rule set from load_definitions(); defaults to BASELINE_RULES
 
     Returns:
         A list of Finding objects (empty if nothing matched)
     """
+    rules = rules or BASELINE_RULES
     findings = []
-    for rule_id, rule in BASELINE_RULES.items():
+    for rule_id, rule in rules.items():
+        #only text rules use regex on the body; other types have their own check function
+        if rule.get("rule_type", "text") != "text":
+            continue
         for pattern in rule["patterns"]:
             #skip placeholder rules -- an empty pattern would match every message
             if not pattern:
                 continue
             match = re.search(pattern, text, re.IGNORECASE)
             if match:
-                findings.append(Finding(
-                    rule_id=rule_id,
-                    severity=rule["severity"],
-                    description=rule["description"],
-                    matched_text=match.group(0),
-                    confidence=rule["confidence"],
-                    mitre_id=rule["mitre_id"],
-                    explanation=rule["explanation"],
-                ))
+                findings.append(_make_finding(rule_id, match.group(0), rules))
                 break   #one finding per rule is enough
     return findings
 
-def check_url(parsed_url: dict) -> list:
+
+def _brand_in(name: str) -> str:
+    """Return the brand a domain or display name refers to, after undoing lookalike swaps."""
+    cleaned = name.lower()
+    for fake, real in LOOKALIKE_SWAPS.items():
+        cleaned = cleaned.replace(fake, real)
+    for brand in OFFICIAL_DOMAINS:
+        if brand in cleaned:
+            return brand
+    return ""
+
+
+def _is_official(domain: str, brand: str) -> bool:
+    """True if domain is the brand's real domain or one of its subdomains (e.g. www.paypal.com)."""
+    return any(domain == d or domain.endswith("." + d) for d in OFFICIAL_DOMAINS.get(brand, []))
+
+
+def check_url(parsed_url: dict, rules: dict = None) -> list:
     """
     Takes the parsed URL dictionary from input_parser.parse_url().
     Checks for URL-specific red flags and returns a list of Findings.
@@ -238,27 +389,199 @@ def check_url(parsed_url: dict) -> list:
 
     Args:
         parsed_url: dictionary returned by input_parser.parse_url()
+        rules:      optional rule set; defaults to BASELINE_RULES
 
     Returns:
         A list of Finding objects (empty if nothing matched)
     """
+    rules = rules or BASELINE_RULES
     findings = []
+    domain = parsed_url.get("domain", "").lower()
+    netloc = urlparse(parsed_url.get("original_url", "")).netloc   #the part between :// and the first /
 
-    #Raw IP address used instead of a domain name
+    #NG-R004: misleading URL
+    #"https://paypal.com@evil.com" -- everything before @ is ignored by browsers,
+    #so the link LOOKS like PayPal but goes to evil.com (OWASP: embedded credentials)
+    if "@" in netloc:
+        findings.append(_make_finding("NG-R004", netloc, rules))
+    ## TODO: compare link text vs. real href when HTML emails are supported
+
+    #NG-R005: lookalike domain -- mentions a brand (even disguised) but isn't the brand's real domain
+    brand = _brand_in(domain)
+    if brand and not _is_official(domain, brand):
+        findings.append(_make_finding("NG-R005", domain, rules))
+    elif "xn--" in domain:
+        #punycode lets attackers use letters from other alphabets that look identical to English ones
+        findings.append(_make_finding("NG-R005", domain, rules))
+
+    #NG-R011: shortened link hides the destination
+    if domain in URL_SHORTENERS:
+        findings.append(_make_finding("NG-R011", domain, rules))
+
+    #NG-R012: Raw IP address used instead of a domain name
     if parsed_url.get("has_ip_address"):
-        rule = BASELINE_RULES["NG-R012"]
-        findings.append(Finding(
-            rule_id="NG-R012",
-            severity=rule["severity"],
-            description=rule["description"],
-            matched_text=parsed_url.get("domain", ""),
-            confidence=rule["confidence"],
-            mitre_id=rule["mitre_id"],
-            explanation=rule["explanation"],
-        ))
+        findings.append(_make_finding("NG-R012", domain, rules))
 
     return findings
 
-## TODO: more url rules that use the parsed url dictionary
-## TODO: confidence check that triggers update alert
-## TODO: optional definitions file loader
+
+def check_sender(from_header: str, rules: dict = None) -> list:
+    """
+    NG-R003: compare the display name with the real address in a From: line.
+    Example of a mismatch:  "PayPal Support" <alerts@paypa1-secure.ru>
+
+    Args:
+        from_header: the text after "From:" in an email
+
+    Returns:
+        A list with one Finding if the sender is mismatched, otherwise empty
+    """
+    #split  "Display Name" <user@domain>  into its two parts
+    match = re.match(r'\s*"?([^"<]*?)"?\s*<([^>]+)>', from_header or "")
+    if not match:
+        return []   #no display name to compare -- not enough evidence either way
+    display_name, address = match.group(1).strip(), match.group(2).strip().lower()
+    sender_domain = address.rsplit("@", 1)[-1]
+
+    #mismatch if the name claims a brand but the address isn't from that brand's domain
+    brand = _brand_in(display_name)
+    if brand and not _is_official(sender_domain, brand):
+        return [_make_finding("NG-R003", from_header.strip(), rules)]
+    return []
+
+
+def check_threat_intel(domain: str, blocklist: set = None, rules: dict = None) -> list:
+    """
+    NG-R013 (proposed): look up a domain in a LOCAL blocklist.
+    Never queries an online service, so it stays within FR-19.
+    The blocklist would come from load_definitions() once a data source is chosen.
+    """
+    if blocklist and domain.lower() in blocklist:
+        return [_make_finding("NG-R013", domain, rules)]
+    return []
+
+
+def check_composites(text: str, findings: list, rules: dict = None) -> list:
+    """
+    Rules built from OTHER findings, so they must run last.
+      NG-R010: impersonated name + a sensitive-action rule
+      NG-R015: several independent rules fired (NIST multi-cue escalation)
+    """
+    rules = rules or BASELINE_RULES
+    fired = {f.rule_id for f in findings}
+    extra = []
+
+    r010 = rules.get("NG-R010")
+    if r010 and fired & set(r010.get("requires_any", [])):
+        for pattern in r010["patterns"]:
+            match = re.search(pattern, text, re.IGNORECASE)
+            if match:
+                extra.append(_make_finding("NG-R010", match.group(0), rules))
+                break
+
+    if "NG-R015" in rules and len(fired) >= MULTI_INDICATOR_THRESHOLD:
+        extra.append(_make_finding("NG-R015", ", ".join(sorted(fired)), rules))
+
+    return extra
+
+
+# ---------------------------------------------------------------------------
+# CONFIDENCE CHECK (FR-16)
+# ---------------------------------------------------------------------------
+
+def check_evidence(findings: list) -> dict:
+    """
+    FR-16: decide whether there's enough evidence to give a verdict.
+    If nothing fired, or only weak indicators fired, the tool asks the
+    user for more information instead of guessing.
+
+    Returns:
+        {"sufficient": bool, "message": str or None}
+    """
+    if not findings:
+        return {"sufficient": False,
+                "message": "No warning signs found. If you're still unsure, add the full message, "
+                           "the sender's address, or any links it contains."}
+    if max(f.confidence for f in findings) < LOW_CONFIDENCE_THRESHOLD:
+        return {"sufficient": False,
+                "message": "Only weak warning signs were found. Add more of the message (headers, links) "
+                           "for a better result. This could also be a newer scam our rules don't cover yet."}
+    return {"sufficient": True, "message": None}
+
+
+# ---------------------------------------------------------------------------
+# OPTIONAL DEFINITIONS FILE LOADER
+# ---------------------------------------------------------------------------
+
+def load_definitions(path: str = None) -> dict:
+    """
+    Load new or updated rules from a JSON file and merge them over BASELINE_RULES.
+    Same rule ID = replaces the baseline rule; new ID = added.
+    A missing or broken file returns the baseline unchanged, so the tool keeps
+    working (FR-24: a definitions failure is not a threat verdict).
+
+    JSON format (one entry per rule):
+        {"NG-R016": {"description": "...", "severity": "high", "rule_type": "text",
+                     "status": "experimental", "patterns": ["..."], "confidence": 0.7,
+                     "mitre_id": "T1566", "explanation": "..."}}
+    """
+    rules = dict(BASELINE_RULES)   #copy so the built-in rules are never changed
+    if not path or not Path(path).is_file():
+        return rules
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return rules
+
+    for rule_id, raw in data.items():
+        try:
+            patterns = [p for p in raw.get("patterns", []) if p]
+            for p in patterns:
+                re.compile(p)   #reject a rule with a broken regex before it can crash detection
+            rules[rule_id] = {
+                "description": str(raw.get("description", "")),
+                "severity":    Severity(str(raw.get("severity", "low")).lower()),
+                "rule_type":   str(raw.get("rule_type", "text")),
+                "status":      str(raw.get("status", "proposed")),
+                "patterns":    patterns,
+                "confidence":  min(max(float(raw.get("confidence", 0.5)), 0.0), 1.0),   #keep within 0-1
+                "mitre_id":    str(raw.get("mitre_id", "")),
+                "explanation": str(raw.get("explanation", "")),
+            }
+        except (AttributeError, TypeError, ValueError, re.error):
+            continue   #skip only the bad rule, keep the rest
+    return rules
+
+
+# ---------------------------------------------------------------------------
+# MAIN ENTRY POINT
+# ---------------------------------------------------------------------------
+
+def detect(text: str = "", from_header: str = None, rules: dict = None, blocklist: set = None) -> list:
+    """
+    Run every rule type in the right order and return all findings.
+    Composite rules go last because they depend on the others.
+
+    Args:
+        text:        message body or a single URL
+        from_header: optional From: line; if missing, it's pulled from the text when present
+        rules:       optional rule set from load_definitions()
+        blocklist:   optional local threat-intel domains for NG-R013
+    """
+    rules = rules or BASELINE_RULES
+    findings = check_text(text, rules)
+
+    #check every link in the message, not just a pasted URL on its own
+    for url in set(URL_IN_TEXT.findall(text)):
+        parsed = parse_url(url)
+        findings.extend(check_url(parsed, rules))
+        findings.extend(check_threat_intel(parsed["domain"], blocklist, rules))
+
+    if from_header is None:
+        header = re.search(r"^From:\s*(.+)$", text, re.MULTILINE)
+        from_header = header.group(1) if header else None
+    if from_header:
+        findings.extend(check_sender(from_header, rules))
+
+    findings.extend(check_composites(text, findings, rules))
+    return findings
