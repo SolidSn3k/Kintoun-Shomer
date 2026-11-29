@@ -75,17 +75,23 @@ BASELINE_RULES = {
             "patterns":    [r"\bact now\b",
                             r"\bimmediately\b",
                             r"\bfinal warning\b",
-                            r"\bwithin 24 hours\b",
+                            r"\bwithin \d+ hours?\b",
                             r"\bif you do not respond\b",
-                            r"\bverify your account within 24 hours\b",
+                            r"\bverify your account within \b",
                             r"\brespond now or face consequences\b",
-                            r"\byou have only 2 hours to reset your password\b",
-                            r"\byour subscription will expire tonight\b",
+                            r"\byou have only \d+ hours? to reset your password\b",
+                            r"\byour subscription will expire\b",
                             r"\byou are under investigation\b",
                             r"\bpaid on or before\b",
                             r"\blate penalty\b",
-                            r"\bno point will be charged\b",
-                            r"\badded for each day\b",],
+                            r"\bno points will be charged\b",
+                            r"\badded for each day\b",
+                            r"\bPayment overdue pay the amount of \$?[\d,.]+ immediately\b",
+                            r"\baccount will be (suspended|closed|terminated|eliminated|locked|removed) unless\b",
+                            r"\b(payment method|card|payment)\b (has ) ?(expired|failed|been declined|declined|approved)",
+                            r"\bfailed to (renew|process|charge)\b",
+                            r"\b(sent to collections)\b",
+                            r"\baccount (is|has been|currently)?(on hold|suspended|locked|closed|disabled)\b"],
             "confidence":  0.5,
             "mitre_id":    "T1566",
             "explanation": "This message contains urgent language commonly used in phishing."
@@ -204,7 +210,7 @@ BASELINE_RULES = {
             "status":      "experimental",
             "patterns":    [r"\bwire (transfer|the (money|funds|payment))\b",
                             r"\b(new|updated|changed) (bank|banking|wire|payment) (details|instructions|information)\b",
-                            r"\b(swift|iban) (number|code)\b",],
+                            r"\b(swift|iban|routing|account) (number|code)\b",],
             "confidence":  0.7,
             "mitre_id":    "T1657",
             "explanation": "Requests to wire money or use new bank details are a hallmark of business email compromise."
@@ -220,7 +226,7 @@ BASELINE_RULES = {
             "status":      "experimental",
             #these patterns find the impersonated name; check_text() skips them because rule_type isn't "text"
             "patterns":    [r"\b(irs|social security administration|fbi|medicare)\b",
-                            r"\b(paypal|microsoft|apple|amazon|netflix|bank of america|wells fargo|chase)\b",
+                            r"\b(paypal|microsoft|apple id|apple support|amazon|netflix|bank of america|wells fargo|chase bank|chase account|USAA|navy fed)\b",
                             r"\b(it|help) ?desk\b",],
             "requires_any": ["NG-R002", "NG-R007", "NG-R008", "NG-R009"],   #the "sensitive action" half
             "confidence":  0.85,
@@ -307,7 +313,7 @@ OFFICIAL_DOMAINS = {
 }
 
 #common link shorteners (NG-R011). They hide where the link really goes.
-URL_SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "cutt.ly", "rebrand.ly"}
+URL_SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "cutt.ly", "rebrand.ly", "2shr.ink", "alias.live"}
 
 #characters scammers swap to fake a brand name (NG-R005). Undoing the swap reveals the brand.
 LOOKALIKE_SWAPS = {"0": "o", "1": "l", "3": "e", "5": "s", "rn": "m", "vv": "w"}
