@@ -87,11 +87,19 @@ BASELINE_RULES = {
                             r"\bno points will be charged\b",
                             r"\badded for each day\b",
                             r"\bPayment overdue pay the amount of \$?[\d,.]+ immediately\b",
-                            r"\baccount will be (suspended|closed|terminated|eliminated|locked|removed) unless\b",
-                            r"\b(payment method|card|payment)\b (has ) ?(expired|failed|been declined|declined|approved)",
+                            r"\baccount will be (suspended|deleted|closed|terminated|eliminated|locked|removed) unless\b",
+                            #phrase 9: billing failure used as pressure (also its own rule, NG-R016)
+                            r"\b(payment method|card|payment) (has |was |has been )?(expired|failed|been declined|declined)\b",
                             r"\bfailed to (renew|process|charge)\b",
-                            r"\b(sent to collections)\b",
-                            r"\baccount (is|has been|currently)?(on hold|suspended|locked|closed|disabled)\b"],
+                            #phrase 10: threat to delete the user's data
+                            r"\b(photos|videos|files|data|documents|emails|account)\b.{0,30}\bwill be (permanently )?(deleted|erased|removed|lost)\b",
+                            #remaining phrases from the planned list
+                            r"\bsent to collections\b",
+                            r"\baccount (is |has been )?(on hold|suspended|locked|closed|disabled)\b",
+                            r"\b(final notice|last warning)\b",
+                            r"\b(legal action|reported to (the )?authorities)\b",
+                            r"\burgent(ly)?\b",
+                            r"\b(running out of time|before you lose (your )?(chance|access))\b",],
             "confidence":  0.5,
             "mitre_id":    "T1566",
             "explanation": "This message contains urgent language commonly used in phishing."
@@ -293,6 +301,20 @@ BASELINE_RULES = {
             "confidence":  0.8,
             "mitre_id":    "T1566",
             "explanation": "Several separate warning signs appear in the same message, which strongly suggests phishing."
+        },
+        #billing-failure lure: claims a payment failed so you "fix" it by entering card details
+        #Source: FTC (fake subscription/renewal notices), CISA
+        "NG-R016": {
+            "description": "Fake billing or payment failure notice",
+            "severity":    Severity.MEDIUM,
+            "rule_type":   "text",
+            "status":      "experimental",
+            "patterns":    [r"\b(payment method|card|payment) (has |was |has been )?(expired|failed|been declined|declined)\b",
+                            r"\bfailed to (renew|process|charge)\b",
+                            r"\bupdate your (payment|billing|card) (information|details|method)\b",],
+            "confidence":  0.6,
+            "mitre_id":    "T1566",
+            "explanation": "The message claims a payment failed or expired and pushes you to update your card details, a common subscription scam."
         },
 }
 
