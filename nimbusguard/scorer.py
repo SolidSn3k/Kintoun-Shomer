@@ -4,7 +4,7 @@ scorer.py
 Risk scoring for Nimbus Guard.
 detector.py finds things. scorer.py decides how bad they are.
 
-Built from Billy's pseudocode (Nov 30, 2026).
+Built from pseudocode (Nov 30, 2026).
 """
 
 from .detector import Finding, Severity   ##the real finding object and severity levels from detector.py
@@ -42,7 +42,10 @@ def score_findings(findings: list) -> dict:
     """
    ###Findings return as zero when no flags are found##
     if not findings:  
-        return  {"total_score": 0, "tier_status": "Unable to determine","findings":[]}
+        return  {"total_score": 0,
+                 "tier_status": "Unable to determine",
+                 "findings":[]
+                }
    #begin total score at zero
     total_score = 0
 #linke critical cutoff to find criticalities startin with critical then move down below#
