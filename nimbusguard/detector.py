@@ -316,6 +316,79 @@ BASELINE_RULES = {
             "mitre_id":    "T1566",
             "explanation": "The message claims a payment failed or expired and pushes you to update your card details, a common subscription scam."
         },
+
+        # ===================================================================
+        # RULE TEMPLATES (added Dec 11 from dev log Entry 8) -- BLANK ON PURPOSE
+        # Status "proposed": patterns, severity, confidence and wording still to be
+        # decided together. Empty patterns mean these rules can never fire yet,
+        # so the baseline (207 / 1,565 caught, 12 false alarms) is unchanged.
+        # ===================================================================
+
+        #TEMPLATE -- Entry 8 fix 3: links to free hosting / file storage sites used for phishing pages
+        #checked by check_url() once wired in; domains go in FREE_HOSTING_DOMAINS below
+        #Source: TODO
+        "NG-R017": {
+            "description": "Link to a free hosting or file-storage site",
+            "severity":    Severity.LOW,        #TODO: decide severity
+            "rule_type":   "url",
+            "status":      "proposed",
+            "patterns":    [],                  #url rule -- uses FREE_HOSTING_DOMAINS, not patterns
+            "confidence":  0.0,                 #TODO: set after testing
+            "mitre_id":    "T1566.002",         #TODO: confirm
+            "explanation": "TODO: plain-language explanation for the user."
+        },
+        #TEMPLATE -- Entry 8 fix 4: romance / dating / affair lures
+        #Source: TODO
+        "NG-R018": {
+            "description": "Romance, dating or affair lure",
+            "severity":    Severity.LOW,        #TODO: decide severity
+            "rule_type":   "text",
+            "status":      "proposed",
+            "patterns":    [                    #TODO: add phrases, then check false alarms on legit email
+                           ],
+            "confidence":  0.0,                 #TODO: set after testing
+            "mitre_id":    "T1566",             #TODO: confirm
+            "explanation": "TODO: plain-language explanation for the user."
+        },
+        #TEMPLATE -- Entry 8 SMS support: fake package delivery texts (smishing)
+        #Source: TODO
+        "NG-R019": {
+            "description": "Fake package delivery notice",
+            "severity":    Severity.LOW,        #TODO: decide severity
+            "rule_type":   "text",
+            "status":      "proposed",
+            "patterns":    [                    #TODO: add phrases
+                           ],
+            "confidence":  0.0,                 #TODO: set after testing
+            "mitre_id":    "T1566",             #TODO: confirm
+            "explanation": "TODO: plain-language explanation for the user."
+        },
+        #TEMPLATE -- Entry 8 SMS support: unpaid toll texts (smishing)
+        #Source: TODO
+        "NG-R020": {
+            "description": "Unpaid toll notice",
+            "severity":    Severity.LOW,        #TODO: decide severity
+            "rule_type":   "text",
+            "status":      "proposed",
+            "patterns":    [                    #TODO: add phrases
+                           ],
+            "confidence":  0.0,                 #TODO: set after testing
+            "mitre_id":    "T1566",             #TODO: confirm
+            "explanation": "TODO: plain-language explanation for the user."
+        },
+        #TEMPLATE -- Entry 8 SMS support: fake bank alert texts (smishing)
+        #Source: TODO
+        "NG-R021": {
+            "description": "Fake bank or card fraud alert",
+            "severity":    Severity.LOW,        #TODO: decide severity
+            "rule_type":   "text",
+            "status":      "proposed",
+            "patterns":    [                    #TODO: add phrases
+                           ],
+            "confidence":  0.0,                 #TODO: set after testing
+            "mitre_id":    "T1566",             #TODO: confirm
+            "explanation": "TODO: plain-language explanation for the user."
+        },
 }
 
 # ---------------------------------------------------------------------------
@@ -342,6 +415,10 @@ LOOKALIKE_SWAPS = {"0": "o", "1": "l", "3": "e", "5": "s", "rn": "m", "vv": "w"}
 
 MULTI_INDICATOR_THRESHOLD = 3     #NG-R015 fires at 3+ different rules (NIST multi-cue escalation)
 LOW_CONFIDENCE_THRESHOLD = 0.5    #FR-16: below this, the evidence is too weak to judge
+
+#TEMPLATE for NG-R017: free hosting / storage domains often used for phishing pages
+#TODO: fill in together (e.g. decide which ones belong and how to avoid flagging normal shared files)
+FREE_HOSTING_DOMAINS = set()
 
 #finds http(s) links inside pasted email/SMS text so they get URL checks too
 URL_IN_TEXT = re.compile(r"https?://[^\s<>\"')]+", re.IGNORECASE)
@@ -449,6 +526,7 @@ def check_url(parsed_url: dict, rules: dict = None) -> list:
     #NG-R012: Raw IP address used instead of a domain name
     if parsed_url.get("has_ip_address"):
         findings.append(_make_finding("NG-R012", domain, rules))
+    #TODO (Entry 8 fix 3): NG-R017 free-hosting check goes here (uses FREE_HOSTING_DOMAINS)
 
     return findings
 
@@ -597,8 +675,10 @@ def detect(text: str = "", from_header: str = None, rules: dict = None, blocklis
         blocklist:   optional local threat-intel domains for NG-R013
     """
     rules = rules or BASELINE_RULES
+    #TODO (Entry 8 fix 1): scan the Subject line too -- detect() only gets the body today
     findings = check_text(text, rules)
 
+    #TODO (Entry 8 fix 2): count each link DOMAIN once, not each link (one domain repeated 3x scored 51)
     #check every link in the message, not just a pasted URL on its own
     for url in set(URL_IN_TEXT.findall(text)):
         parsed = parse_url(url)
