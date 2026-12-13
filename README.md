@@ -1,7 +1,16 @@
-# Nimbus Guard
+# Kintoun-Shomer
 
-Nimbus Guard is a cybersecurity awareness and phishing/scam analysis project developed as part of a master's comprehensive project.
+Kintoun-Shomer (formerly Nimbus Guard) is a cybersecurity awareness and phishing/scam analysis tool, developed as part of a master's comprehensive project in cybersecurity.
+
+It analyzes submitted text, emails and URLs with deterministic detection rules, with a machine-learning layer planned, and returns a risk verdict with the reasons behind it. It does not connect to submitted links.
 
 ## Current Status
 
-Development environment initialized.
+- `input_parser.py`: safe input handling, input-type detection, validation and static URL parsing
+- `detector.py`: rule engine; each finding reports matched text, rule, severity and reason
+- `scorer.py`: severity-weighted scoring with low, moderate, high and critical risk tiers
+- Next: Flask REST API, web front end and the machine-learning layer
+
+## AI Assistance Disclosure
+
+AI tools (Claude and ChatGPT) were used during development for code review, explanations, debugging help and some starter code. All design decisions, testing and final code were reviewed and approved by the author.
