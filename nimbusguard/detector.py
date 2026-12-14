@@ -295,7 +295,7 @@ BASELINE_RULES = {
             "severity":    Severity.MEDIUM,
             "rule_type":   "text",
             "status":      "experimental",
-            "patterns":    [r"\bcall\b.{0,40}\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b",   #"call" followed by a US phone number
+            "patterns":    [r"\bcall\b[^\n]{0,40}\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b",   #"call" followed by a US phone number on the SAME line ([^\n] stops it reaching into footers/signatures)
                             r"\bto cancel,? (please )?call\b",
                             r"\bcall (our|the) (billing|support|fraud|refund) (team|department|line)\b",],
             "confidence":  0.55,
@@ -353,7 +353,7 @@ BASELINE_RULES = {
         # Source: https://consumer.ftc.gov/articles/what-know-about-romance-scams
         "NG-R018": {
             "description": "Romance, dating or affair lure",
-            "severity":    Severity.LOW,
+            "severity":    Severity.MEDIUM,
             "rule_type":   "text",
             "status":      "experimental",
             "patterns":    [r"\b(?:my love|darling|sweetheart|i love you)\b.{0,80}\b(?:send me money|wire me money|buy me (?:a )?gift cards?)\b",
@@ -484,7 +484,7 @@ def check_text(text: str, rules: dict = None) -> list:
             #skip placeholder rules -- an empty pattern would match every message
             if not pattern:
                 continue
-            match = re.search(pattern, text, re.IGNORECASE)
+            match = re.search(pattern, text, re.IGNORECASE | re.DOTALL)   #DOTALL: patterns can span line breaks
             if match:
                 findings.append(_make_finding(rule_id, match.group(0), rules))
                 break   #one finding per rule is enough
@@ -611,7 +611,7 @@ def check_composites(text: str, findings: list, rules: dict = None) -> list:
     r010 = rules.get("NG-R010")
     if r010 and fired & set(r010.get("requires_any", [])):
         for pattern in r010["patterns"]:
-            match = re.search(pattern, text, re.IGNORECASE)
+            match = re.search(pattern, text, re.IGNORECASE | re.DOTALL)   #DOTALL: patterns can span line breaks
             if match:
                 extra.append(_make_finding("NG-R010", match.group(0), rules))
                 break

@@ -2,3 +2,10 @@
 __pycache__/
 *.pyc
 .env
+# Email datasets: real phishing samples with live links and real addresses -- keep local, never commit
+Sample emails/
+*.eml
+
+# Mac and test clutter
+.DS_Store
+.pytest_cache/
