@@ -23,8 +23,6 @@ from urllib.parse import urlparse   ##splits URLs into parts WITHOUT connecting 
 
 from .input_parser import parse_url   ##reuse the parser so URLs are broken down the same way everywhere
 
-from pathlib import Path
-
 DATA_DIR = Path(__file__).parent / "data"
 
 def load_list(name):
@@ -339,17 +337,17 @@ BASELINE_RULES = {
         # ===================================================================
 
         #TEMPLATE -- Entry 8 fix 3: links to free hosting / file storage sites used for phishing pages
-        #checked by check_url() once wired in; domains go in FREE_HOSTING_DOMAINS below
+        #checked by check_url() via _on_free_host(); domains live in data/free_hosting_domains.txt
         #Source: TODO
         "NG-R017": {
             "description": "Link to a free hosting or file-storage site",
-            "severity":    Severity.LOW,        
+            "severity":    Severity.LOW,
             "rule_type":   "url",
-            "status":      "proposed",
+            "status":      "experimental",
             "patterns":    [],                  #url rule -- uses FREE_HOSTING_DOMAINS, not patterns
             "confidence":  0.0,                 #TODO: set after testing
             "mitre_id":    "T1566.002",         #TODO: confirm
-            "explanation": "The message contains a link targeted towards free hosting sites and or file sharing services. scammer may use these legitimate services to host fradulent & malicious sites."
+            "explanation": "The message contains a link to a free hosting site or file-sharing service. Scammers may use these legitimate services to host fraudulent and malicious sites."
         },
         #TEMPLATE -- Entry 8 fix 4: romance / dating / affair lures
         #Source: TODO
@@ -439,9 +437,7 @@ LOOKALIKE_SWAPS = {"0": "o", "1": "l", "3": "e", "5": "s", "rn": "m", "vv": "w"}
 MULTI_INDICATOR_THRESHOLD = 3     #NG-R015 fires at 3+ different rules (NIST multi-cue escalation)
 LOW_CONFIDENCE_THRESHOLD = 0.5    #FR-16: below this, the evidence is too weak to judge
 
-#TEMPLATE for NG-R017: free hosting / storage domains often used for phishing pages
-#TODO: fill in together (e.g. decide which ones belong and how to avoid flagging normal shared files)
-FREE_HOSTING_DOMAINS = set()
+#NG-R017 free hosting domains are loaded at the top of this file from data/free_hosting_domains.txt
 
 #finds http(s) links inside pasted email/SMS text so they get URL checks too
 URL_IN_TEXT = re.compile(r"https?://[^\s<>\"')]+", re.IGNORECASE)
@@ -509,6 +505,13 @@ def _is_official(domain: str, brand: str) -> bool:
     return any(domain == d or domain.endswith("." + d) for d in OFFICIAL_DOMAINS.get(brand, []))
 
 
+def _on_free_host(domain: str) -> bool:
+    """True if the domain IS a free hosting domain or a subdomain of one
+    (evil.github.io matches github.io). A plain endswith() would wrongly match
+    notgithub.io, so the dot in front is required."""
+    return any(domain == host or domain.endswith("." + host) for host in FREE_HOSTING_DOMAINS)
+
+
 def check_url(parsed_url: dict, rules: dict = None) -> list:
     """
     Takes the parsed URL dictionary from input_parser.parse_url().
@@ -549,7 +552,10 @@ def check_url(parsed_url: dict, rules: dict = None) -> list:
     #NG-R012: Raw IP address used instead of a domain name
     if parsed_url.get("has_ip_address"):
         findings.append(_make_finding("NG-R012", domain, rules))
-    #TODO (Entry 8 fix 3): NG-R017 free-hosting check goes here (uses FREE_HOSTING_DOMAINS)
+
+    #NG-R017: link to a free hosting / file-sharing site (list in data/free_hosting_domains.txt)
+    if _on_free_host(domain):
+        findings.append(_make_finding("NG-R017", domain, rules))
 
     return findings
 

@@ -9,7 +9,6 @@ Responsibilities included:
 - Never executing or navigating to submitted URLs (FR-19)
 """
 ## standard library imports - NO installation needed, these are with Python##
-import re ##finds patterns in the text (regular expressions)
 from enum import Enum ##creates fixed sets of named constants
 from urllib.parse import urlparse #Breaks URLS into parts without connecting to them.
 
@@ -112,10 +111,10 @@ def validate_input(text: str,filename: str= None, file_size_bytes: int = 0) -> d
 
     #reject completely empty input
     if not text or not text.strip():
-        return {"valid": False, "error": f"Input cannot be empty."}
+        return {"valid": False, "error": "Input cannot be empty."}
     #Reject input that exceeds the maximum text length
     if len(text) > MAX_TEXT_LENGTH:
-        return {"valid": False, "error": f"Input length too long."}
+        return {"valid": False, "error": "Input length too long."}
 
     #If file is uploaded, check the allowed extensions
     if filename:
