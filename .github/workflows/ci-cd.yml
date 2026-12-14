@@ -1,0 +1,53 @@
+# CI/CD for Kintoun-Shomer
+# CI: every push and pull request runs the test suite.
+# CD: when tests pass on the main working branch, build a Docker image
+#     and publish it to GitHub Container Registry (ghcr.io).
+name: CI/CD
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Run tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install test tools
+        run: pip install -r requirements-dev.txt
+      - name: Run pytest
+        run: pytest -v
+
+  publish:
+    name: Build and publish Docker image
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/detector-rules'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/solidsn3k/kintoun-shomer:latest
+            ghcr.io/solidsn3k/kintoun-shomer:${{ github.sha }}

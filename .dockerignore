@@ -1,0 +1,9 @@
+.git
+.github
+.venv
+__pycache__
+tests
+*.docx
+Sample emails
+devlog_screenshots
+.env
