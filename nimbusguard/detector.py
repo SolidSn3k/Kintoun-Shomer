@@ -351,14 +351,15 @@ BASELINE_RULES = {
 
         # Entry 8 fix 4: Romance / dating / affair lures
         # Source: https://consumer.ftc.gov/articles/what-know-about-romance-scams
+        # Phrases use \s+ between words so a line wrap inside a phrase ("send me\nmoney") still matches
         "NG-R018": {
             "description": "Romance, dating or affair lure",
             "severity":    Severity.MEDIUM,
             "rule_type":   "text",
             "status":      "experimental",
-            "patterns":    [r"\b(?:my love|darling|sweetheart|i love you)\b.{0,80}\b(?:send me money|wire me money|buy me (?:a )?gift cards?)\b",
-                            r"\b(?:send me money|pay for my (?:flight|ticket))\b.{0,60}\b(?:to visit you|to meet you|so we can be together)\b",
-                            r"\b(?:discreet affair|secret date|dating profile)\b.{0,60}\b(?:click here|follow this link|verify your identity)\b",],
+            "patterns":    [r"\b(?:my\s+love|darling|sweetheart|i\s+love\s+you)\b.{0,80}\b(?:send\s+me\s+money|wire\s+me\s+money|buy\s+me\s+(?:a\s+)?gift\s+cards?)\b",
+                            r"\b(?:send\s+me\s+money|pay\s+for\s+my\s+(?:flight|ticket))\b.{0,60}\b(?:to\s+visit\s+you|to\s+meet\s+you|so\s+we\s+can\s+be\s+together)\b",
+                            r"\b(?:discreet\s+affair|secret\s+date|dating\s+profile)\b.{0,60}\b(?:click\s+here|follow\s+this\s+link|verify\s+your\s+identity)\b",],
             "confidence":  0.0,                 # TODO: calibrate after testing
             "mitre_id":    "T1566",
             "explanation": "This message combines romantic or dating-related language with requests for money, personal information or suspicious link interaction. Scammers may exploit emotional trust to commit financial fraud."
@@ -378,39 +379,34 @@ BASELINE_RULES = {
             "mitre_id":    "T1566",
             "explanation": "This message claims there is a problem with a package delivery and may request an address correction or additional payment. Scammers commonly impersonate delivery services to collect personal or financial information."
         },
-        #TEMPLATE -- Entry 8 SMS support: unpaid toll texts (smishing)
-        #Source: TODO
+        # Entry 8 SMS support: Unpaid toll notices (smishing)
+        # Source: https://www.ic3.gov/PSA/2024/PSA240412
         "NG-R020": {
             "description": "Unpaid toll notice",
-            "severity":    Severity.MEDIUM,        #TODO: decide severity
+            "severity":    Severity.MEDIUM,
             "rule_type":   "text",
-            "status":      "proposed",
-            "patterns":    [ r"\b(unpaid|outstanding|overdue|delinquent) (road |highway |expressway |turnpike )?tolls?\b",
-                    r"\btoll (violation|payment|balance|invoice|charges?|fees?) (notice|overdue|required|due|outstanding)\b",
-                    r"\b(outstanding|unpaid|overdue) toll (balance|payment|invoice|charges?|fees?)\b",
-                    r"\bpast[- ]due toll (balance|payment|invoice|charges?)\b",
-                    r"\byour vehicle['’]s tolls?\b",
-                    r"\b(settle|pay|resolve) your (outstanding |unpaid |overdue )?toll (balance|payment|invoice|charges?|fees?)\b",
-                    r"\btoll violation\b",
-                    r"\bfinal (notice of |reminder for )?(unpaid |overdue )?toll (payment|balance|violation)\b",
-                    r"\b(e-?zpass|txtag|sunpass|fastrak|i-?pass|tolltag|e-?pass) (payment overdue|outstanding balance|unpaid balance)\b",
-                    ],
-            "confidence":  0.0,                 #TODO: set after testing
-            "mitre_id":    "T1566",             #TODO: confirm
-            "explanation": "Messages will claim tha the user has unpaid toll violations and pressure the person to make a payment. This is a common impersonation scam."
+            "status":      "experimental",
+            "patterns":    [r"\b(?:unpaid|outstanding|overdue|delinquent|past[- ]due) (?:road |highway |expressway |turnpike )?tolls?\b",
+                            r"\btoll (?:violation|(?:payment|balance|invoice|charges?|fees?) (?:overdue|required|due|outstanding))\b",
+                            r"\b(?:settle|pay|resolve) your (?:vehicle['’]s )?tolls?(?: balance| payment| invoice| charges?| fees?)?\b",
+                            r"\b(?:e-?zpass|txtag|sunpass|fastrak|i-?pass|tolltag|e-?pass)[: -]+(?:payment overdue|outstanding balance|unpaid balance)\b",],
+            "confidence":  0.0,                 # TODO: calibrate after testing
+            "mitre_id":    "T1566",
+            "explanation": "This message claims you have unpaid tolls or a toll violation. Scammers may impersonate transportation authorities to pressure you into making a payment or providing financial information."
         },
-        #TEMPLATE -- Entry 8 SMS support: fake bank alert texts (smishing)
-        #Source: TODO
+
+        # Entry 8 SMS support: Fake bank or card fraud alerts (smishing)
+        # Source: https://consumer.ftc.gov/articles/how-recognize-and-report-spam-text-messages
         "NG-R021": {
             "description": "Fake bank or card fraud alert",
-            "severity":    Severity.LOW,        #TODO: decide severity
+            "severity":    Severity.MEDIUM,
             "rule_type":   "text",
-            "status":      "proposed",
-            "patterns":    [                    #TODO: add phrases
-                           ],
-            "confidence":  0.0,                 #TODO: set after testing
-            "mitre_id":    "T1566",             #TODO: confirm
-            "explanation": "TODO: plain-language explanation for the user."
+            "status":      "experimental",
+            "patterns":    [r"\b(?:fraud alert|suspicious (?:activity|transaction|charge)|unauthorized (?:purchase|transaction|charge))\b.{0,100}\b(?:click here|(?:click|tap|follow) (?:this|the) link|verify your (?:pin|password|card number))\b",
+                            r"\b(?:card|bank account) (?:is |was |has been )?(?:locked|blocked|suspended|frozen)\b.{0,100}\b(?:click here|(?:click|tap|follow) (?:this|the) link|verify your identity)\b",],
+            "confidence":  0.0,                 # TODO: calibrate after testing
+            "mitre_id":    "T1566",
+            "explanation": "This message claims there is suspicious financial activity or a restriction on your bank account or payment card. Scammers impersonate financial institutions to pressure you into following links or revealing sensitive information."
         },
 }
 
