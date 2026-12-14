@@ -1,0 +1,19 @@
+# Free hosting and file-sharing domains (NG-R017)
+drive.google.com
+docs.google.com
+sites.google.com
+dropbox.com
+onedrive.live.com
+1drv.ms
+wetransfer.com
+mediafire.com
+weebly.com
+wixsite.com
+000webhostapp.com
+github.io
+netlify.app
+vercel.app
+glitch.me
+firebaseapp.com
+web.app
+pages.dev

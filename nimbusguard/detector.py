@@ -23,6 +23,20 @@ from urllib.parse import urlparse   ##splits URLs into parts WITHOUT connecting 
 
 from .input_parser import parse_url   ##reuse the parser so URLs are broken down the same way everywhere
 
+from pathlib import Path
+
+DATA_DIR = Path(__file__).parent / "data"
+
+def load_list(name):
+    path = DATA_DIR / name
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return frozenset(
+        line.strip().lower()
+        for line in lines
+        if line.strip() and not line.startswith("#")
+    )
+
+FREE_HOSTING_DOMAINS = load_list("free_hosting_domains.txt")
 # ---------------------------------------------------------------------------
 # SEVERITY LEVELS
 # Four levels map to my research: supporting, high-value, very high-value
@@ -329,13 +343,13 @@ BASELINE_RULES = {
         #Source: TODO
         "NG-R017": {
             "description": "Link to a free hosting or file-storage site",
-            "severity":    Severity.LOW,        #TODO: decide severity
+            "severity":    Severity.LOW,        
             "rule_type":   "url",
             "status":      "proposed",
             "patterns":    [],                  #url rule -- uses FREE_HOSTING_DOMAINS, not patterns
             "confidence":  0.0,                 #TODO: set after testing
             "mitre_id":    "T1566.002",         #TODO: confirm
-            "explanation": "TODO: plain-language explanation for the user."
+            "explanation": "The message contains a link targeted towards free hosting sites and or file sharing services. scammer may use these legitimate services to host fradulent & malicious sites."
         },
         #TEMPLATE -- Entry 8 fix 4: romance / dating / affair lures
         #Source: TODO
@@ -343,12 +357,13 @@ BASELINE_RULES = {
             "description": "Romance, dating or affair lure",
             "severity":    Severity.LOW,        #TODO: decide severity
             "rule_type":   "text",
-            "status":      "proposed",
-            "patterns":    [                    #TODO: add phrases, then check false alarms on legit email
-                           ],
+            "status":      "experimental",
+            "patterns":    [r"\b(?:my love|darling|sweetheart|i love you)\b.{0,80}\b(?:send me money|wire me money|buy me (?:a )?gift cards?)\b",
+                            r"\b(?:send me money|pay for my (?:flight|ticket))\b.{0,60}\b(?:to visit you|to meet you|so we can be together)\b",
+                            r"\b(?:discreet affair|secret date|dating profile)\b.{0,60}\b(?:click here|follow this link|verify your identity)\b",],
             "confidence":  0.0,                 #TODO: set after testing
             "mitre_id":    "T1566",             #TODO: confirm
-            "explanation": "TODO: plain-language explanation for the user."
+            "explanation": "Messages like these combine romantic or dating related language with requests for money, PII, or a suspiscious link to interact with"
         },
         #TEMPLATE -- Entry 8 SMS support: fake package delivery texts (smishing)
         #Source: TODO
@@ -367,14 +382,22 @@ BASELINE_RULES = {
         #Source: TODO
         "NG-R020": {
             "description": "Unpaid toll notice",
-            "severity":    Severity.LOW,        #TODO: decide severity
+            "severity":    Severity.MEDIUM,        #TODO: decide severity
             "rule_type":   "text",
             "status":      "proposed",
-            "patterns":    [                    #TODO: add phrases
-                           ],
+            "patterns":    [ r"\b(unpaid|outstanding|overdue|delinquent) (road |highway |expressway |turnpike )?tolls?\b",
+                    r"\btoll (violation|payment|balance|invoice|charges?|fees?) (notice|overdue|required|due|outstanding)\b",
+                    r"\b(outstanding|unpaid|overdue) toll (balance|payment|invoice|charges?|fees?)\b",
+                    r"\bpast[- ]due toll (balance|payment|invoice|charges?)\b",
+                    r"\byour vehicle['’]s tolls?\b",
+                    r"\b(settle|pay|resolve) your (outstanding |unpaid |overdue )?toll (balance|payment|invoice|charges?|fees?)\b",
+                    r"\btoll violation\b",
+                    r"\bfinal (notice of |reminder for )?(unpaid |overdue )?toll (payment|balance|violation)\b",
+                    r"\b(e-?zpass|txtag|sunpass|fastrak|i-?pass|tolltag|e-?pass) (payment overdue|outstanding balance|unpaid balance)\b",
+                    ],
             "confidence":  0.0,                 #TODO: set after testing
             "mitre_id":    "T1566",             #TODO: confirm
-            "explanation": "TODO: plain-language explanation for the user."
+            "explanation": "Messages will claim tha the user has unpaid toll violations and pressure the person to make a payment. This is a common impersonation scam."
         },
         #TEMPLATE -- Entry 8 SMS support: fake bank alert texts (smishing)
         #Source: TODO
