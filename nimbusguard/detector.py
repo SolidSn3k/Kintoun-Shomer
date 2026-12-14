@@ -336,45 +336,47 @@ BASELINE_RULES = {
         # so the baseline (207 / 1,565 caught, 12 false alarms) is unchanged.
         # ===================================================================
 
-        #TEMPLATE -- Entry 8 fix 3: links to free hosting / file storage sites used for phishing pages
-        #checked by check_url() via _on_free_host(); domains live in data/free_hosting_domains.txt
-        #Source: TODO
+        # Entry 8 fix 3: Free hosting or file-storage links
+        # Source: https://attack.mitre.org/techniques/T1566/002/
         "NG-R017": {
             "description": "Link to a free hosting or file-storage site",
             "severity":    Severity.LOW,
             "rule_type":   "url",
             "status":      "experimental",
-            "patterns":    [],                  #url rule -- uses FREE_HOSTING_DOMAINS, not patterns
-            "confidence":  0.0,                 #TODO: set after testing
-            "mitre_id":    "T1566.002",         #TODO: confirm
-            "explanation": "The message contains a link to a free hosting site or file-sharing service. Scammers may use these legitimate services to host fraudulent and malicious sites."
+            "patterns":    [],                  # URL rule -- uses FREE_HOSTING_DOMAINS
+            "confidence":  0.0,                 # TODO: calibrate after testing
+            "mitre_id":    "T1566.002",
+            "explanation": "This message contains a link to a free hosting or file-sharing service. Scammers may use these legitimate services to host fraudulent websites or malicious documents."
         },
-        #TEMPLATE -- Entry 8 fix 4: romance / dating / affair lures
-        #Source: TODO
+
+        # Entry 8 fix 4: Romance / dating / affair lures
+        # Source: https://consumer.ftc.gov/articles/what-know-about-romance-scams
         "NG-R018": {
             "description": "Romance, dating or affair lure",
-            "severity":    Severity.LOW,        #TODO: decide severity
+            "severity":    Severity.LOW,
             "rule_type":   "text",
             "status":      "experimental",
             "patterns":    [r"\b(?:my love|darling|sweetheart|i love you)\b.{0,80}\b(?:send me money|wire me money|buy me (?:a )?gift cards?)\b",
                             r"\b(?:send me money|pay for my (?:flight|ticket))\b.{0,60}\b(?:to visit you|to meet you|so we can be together)\b",
                             r"\b(?:discreet affair|secret date|dating profile)\b.{0,60}\b(?:click here|follow this link|verify your identity)\b",],
-            "confidence":  0.0,                 #TODO: set after testing
-            "mitre_id":    "T1566",             #TODO: confirm
-            "explanation": "Messages like these combine romantic or dating related language with requests for money, PII, or a suspiscious link to interact with"
+            "confidence":  0.0,                 # TODO: calibrate after testing
+            "mitre_id":    "T1566",
+            "explanation": "This message combines romantic or dating-related language with requests for money, personal information or suspicious link interaction. Scammers may exploit emotional trust to commit financial fraud."
         },
-        #TEMPLATE -- Entry 8 SMS support: fake package delivery texts (smishing)
-        #Source: TODO
+
+        # Entry 8 SMS support: Fake package delivery texts (smishing)
+        # Source: https://www.uspis.gov/news/scam-article/smishing-package-tracking-text-scams
         "NG-R019": {
             "description": "Fake package delivery notice",
-            "severity":    Severity.LOW,        #TODO: decide severity
+            "severity":    Severity.LOW,
             "rule_type":   "text",
-            "status":      "proposed",
-            "patterns":    [                    #TODO: add phrases
-                           ],
-            "confidence":  0.0,                 #TODO: set after testing
-            "mitre_id":    "T1566",             #TODO: confirm
-            "explanation": "TODO: plain-language explanation for the user."
+            "status":      "experimental",
+            "patterns":    [r"\b(?:package|parcel|shipment)\b.{0,80}\b(?:incorrect|incomplete|invalid|missing) (?:delivery |shipping )?address\b",
+                            r"\b(?:package|parcel|shipment)\b.{0,80}\b(?:confirm|update|verify|correct) your (?:delivery |shipping )?address\b",
+                            r"\bpay (?:a |the |your )?(?:small )?(?:re-?delivery|rescheduling) fee\b",],
+            "confidence":  0.0,                 # TODO: calibrate after testing
+            "mitre_id":    "T1566",
+            "explanation": "This message claims there is a problem with a package delivery and may request an address correction or additional payment. Scammers commonly impersonate delivery services to collect personal or financial information."
         },
         #TEMPLATE -- Entry 8 SMS support: unpaid toll texts (smishing)
         #Source: TODO
