@@ -15,8 +15,7 @@ def fired(text):
 @pytest.mark.parametrize("text, rule", [
     ("My love,\nsend me money", "NG-R018"),
     ("My love,\r\nsend me\nmoney", "NG-R018"),
-    pytest.param("Delivery failed.\nClick the link to reschedule", "NG-R019",
-                 marks=pytest.mark.xfail(reason="NG-R019 delivery-failure/reschedule pattern not added yet", strict=True)),
+    ("Delivery failed.\nClick the link to reschedule", "NG-R019"),
     ("Outstanding road tolls", "NG-R020"),
     ("E-ZPass: unpaid balance", "NG-R020"),
     ("Fraud alert: click here", "NG-R021"),

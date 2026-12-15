@@ -222,18 +222,29 @@ BASELINE_RULES = {
             "mitre_id":    "T1657",
             "explanation": "Scammers demand cryptocurrency because payments can't be reversed and are hard to trace."
         },
-        #FTC + FBI IC3 (business email compromise)
+        # FTC + FBI IC3 (Business Email Compromise)
+        # Source: https://www.fbi.gov/how-we-can-help-you/scams-and-safety/common-frauds-and-scams/business-email-compromise
+        # MITRE: https://attack.mitre.org/techniques/T1657/
         "NG-R009": {
             "description": "Wire transfer or changed payment instructions",
             "severity":    Severity.HIGH,
             "rule_type":   "text",
             "status":      "experimental",
-            "patterns":    [r"\bwire (transfer|the (money|funds|payment))\b",
-                            r"\b(new|updated|changed) (bank|banking|wire|payment) (details|instructions|information)\b",
-                            r"\b(swift|iban|routing|account) (number|code)\b",],
+            "patterns":    [r"\b(?:send|initiate|authorize|process|complete|arrange) (?:a |the |an )?(?:urgent |immediate )?wire transfer\b",
+                            r"\bwire (?:the |these |your )?(?:money|funds|payment|balance|amount)\b",
+                            r"\b(?:new|updated|changed|revised|amended) (?:bank|banking|wire|payment|remittance) (?:details|instructions|information)\b",
+                            r"\b(?:change|update|replace|revise) (?:our |my |the )?(?:bank|banking|payment|wire) (?:details|instructions|information)\b",
+                            r"\b(?:send|redirect|transfer|remit|deposit) (?:the |your |all )?(?:payment|payments|funds|money) to (?:a |the |our |my )?(?:new|different|updated) (?:bank )?account\b",
+                            r"\b(?:swift|iban|routing|account) (?:number|code)\b",
+                            r"\b(?:bank|banking|payment|wire) (?:details|instructions|information) (?:have |has )?(?:been )?(?:changed|updated|revised)\b",
+                            r"\b(?:disregard|ignore|replace) (?:the |our |my )?(?:previous|prior|old) (?:payment|banking|wire|remittance) instructions\b",
+                            r"\b(?:urgent|immediate|confidential|time-sensitive) (?:wire transfer|bank transfer|funds transfer)\b",
+                            r"\b(?:future|outstanding|remaining) payments? (?:must |should )?(?:be )?(?:sent|directed|transferred|remitted) to (?:a |the |our )?(?:new|different) (?:bank )?account\b",
+                            r"\b(?:new|updated|revised) beneficiary (?:details|information|account|instructions)\b",
+                            r"\b(?:change|update|redirect) (?:my |the |our )?direct deposit (?:details|information|account|instructions)\b",],
             "confidence":  0.7,
             "mitre_id":    "T1657",
-            "explanation": "Requests to wire money or use new bank details are a hallmark of business email compromise."
+            "explanation": "This message contains banking information, wire transfer requests or changes to payment instructions. These indicators are commonly associated with business email compromise and financial fraud. Independently verify payment requests before transferring funds."
         },
         #composite rule -- checked by check_composites()
         #fires only when an impersonated brand/authority appears AND a sensitive-action rule also fired,
@@ -374,10 +385,11 @@ BASELINE_RULES = {
             "status":      "experimental",
             "patterns":    [r"\b(?:package|parcel|shipment)\b.{0,80}\b(?:incorrect|incomplete|invalid|missing) (?:delivery |shipping )?address\b",
                             r"\b(?:package|parcel|shipment)\b.{0,80}\b(?:confirm|update|verify|correct) your (?:delivery |shipping )?address\b",
-                            r"\bpay (?:a |the |your )?(?:small )?(?:re-?delivery|rescheduling) fee\b",],
+                            r"\bpay (?:a |the |your )?(?:small )?(?:re-?delivery|rescheduling) fee\b",
+                            r"\b(?:failed delivery|delivery failed|missed delivery|delivery attempt failed|undeliverable)\b.{0,80}\b(?:click (?:here|the link) to reschedule|track your (?:package|parcel) here)\b",],
             "confidence":  0.0,                 # TODO: calibrate after testing
             "mitre_id":    "T1566",
-            "explanation": "This message claims there is a problem with a package delivery and may request an address correction or additional payment. Scammers commonly impersonate delivery services to collect personal or financial information."
+            "explanation": "This message claims there is a problem with a package delivery and may request an address correction, rescheduling or additional payment. Scammers commonly impersonate delivery services to collect personal or financial information."
         },
         # Entry 8 SMS support: Unpaid toll notices (smishing)
         # Source: https://www.ic3.gov/PSA/2024/PSA240412
