@@ -20,6 +20,8 @@ def fired(text):
     ("E-ZPass: unpaid balance", "NG-R020"),
     ("Fraud alert: click here", "NG-R021"),
     ("Your card has been locked. Verify your identity", "NG-R021"),
+    ("Account locked. We had to lock your Wells Fargo Online Banking access temporarily. To unlock your account", "NG-R021"),
+    ("Unauthorized transactions on your card account, your account has been frozen", "NG-R021"),
 ])
 def test_rule_fires(text, rule):
     assert rule in fired(text)
@@ -31,6 +33,8 @@ def test_rule_fires(text, rule):
     ("Your toll payment was received", "NG-R020"),
     ("Fraud alert: reply YES or NO", "NG-R021"),
     ("Your monthly bank statement is available", "NG-R021"),
+    ("Your account has been frozen", "NG-R021"),
+    ("Unusual sign-in. No action needed", "NG-R021"),
 ])
 def test_rule_stays_quiet(text, rule):
     assert rule not in fired(text)

@@ -409,16 +409,38 @@ BASELINE_RULES = {
 
         # Entry 8 SMS support: Fake bank or card fraud alerts (smishing)
         # Source: https://consumer.ftc.gov/articles/how-recognize-and-report-spam-text-messages
+        # MITRE: https://attack.mitre.org/techniques/T1566/
+        # Updated following tuning-set analysis of missed banking alerts
         "NG-R021": {
             "description": "Fake bank or card fraud alert",
             "severity":    Severity.MEDIUM,
             "rule_type":   "text",
             "status":      "experimental",
-            "patterns":    [r"\b(?:fraud alert|suspicious (?:activity|transaction|charge)|unauthorized (?:purchase|transaction|charge))\b.{0,100}\b(?:click here|(?:click|tap|follow) (?:this|the) link|verify your (?:pin|password|card number))\b",
-                            r"\b(?:card|bank account) (?:is |was |has been )?(?:locked|blocked|suspended|frozen)\b.{0,100}\b(?:click here|(?:click|tap|follow) (?:this|the) link|verify your identity)\b",],
-            "confidence":  0.0,                 # TODO: calibrate after testing
+            "patterns":    [
+                            # Account restrictions or suspicious activity followed by an action
+                            r"\b(?:(?:account|card|online banking)(?: access)? "
+                            r"(?:is |was |has been )?(?:temporarily )?"
+                            r"(?:locked|blocked|suspended|frozen|limited|restricted)"
+                            r"|fraud alert"
+                            r"|(?:unusual|suspicious) (?:activity|sign[- ]in|log[- ]?in|transactions?|charges?)"
+                            r"|unauthori[sz]ed (?:transactions?|purchases?|charges?))"
+                            r"\b.{0,200}?\b"
+                            r"(?:click here"
+                            r"|(?:click|tap|follow) (?:this|the) link"
+                            r"|(?:sign|log) in"
+                            r"|unlock your account"
+                            r"|(?:verify|confirm|update) your (?:identity|information|details|pin|password|card number)"
+                            r"|restore (?:your )?access"
+                            r"|verification required)\b",
+
+                            # Unauthorized transactions followed by account restrictions
+                            r"\bunauthori[sz]ed transactions?\b.{0,80}?\b"
+                            r"(?:card|account) (?:is |was |has been )?"
+                            r"(?:temporarily )?(?:frozen|blocked|locked)\b",
+                           ],
+            "confidence":  0.75,                # tuning set: 22 phishing hits, 0 legit (27 with subject line); confirm on test set
             "mitre_id":    "T1566",
-            "explanation": "This message claims there is suspicious financial activity or a restriction on your bank account or payment card. Scammers impersonate financial institutions to pressure you into following links or revealing sensitive information."
+            "explanation": "This message claims there is suspicious financial activity, an unauthorized transaction or a restriction on your account. Scammers may impersonate financial institutions to obtain your credentials or financial information. Verify the alert through your bank's official app or a trusted phone number."
         },
 }
 
