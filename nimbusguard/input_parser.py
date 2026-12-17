@@ -11,6 +11,7 @@ Responsibilities included:
 ## standard library imports - NO installation needed, these are with Python##
 from enum import Enum ##creates fixed sets of named constants
 from urllib.parse import urlparse #Breaks URLS into parts without connecting to them.
+import unicodedata  ##standard library: Unicode clean-up for hidden and look-alike characters
 
 #-------------------------------------------------------------------------##
 # Input Type definitions
@@ -166,3 +167,54 @@ def parse_url(url: str) -> dict:
         "has_ip_address": domain.replace(".", "").isdigit(),  # True if domain is a raw IP Legitimate sites use domain names, not IP addresses.
         "subdomain_count": domain.count("."),   # High count = suspicious login.verify.account.paypal.re includes many dots indicating a red flag
     }
+
+
+# ---------------------------------------------------------------------------
+# TEXT CLEAN-UP (Entry 8): hidden characters and look-alike letters
+# Scammers split brand names with invisible characters ("Pay\u200bPal") or swap in
+# letters from other alphabets that look the same (Cyrillic "а" in "pаypal") so text
+# rules don't match. clean_text() undoes both BEFORE the text rules run.
+# URL checks still get the raw text, so look-alike domains are still caught there.
+# ---------------------------------------------------------------------------
+
+#zero-width and invisible formatting characters that never show on screen
+INVISIBLE_CHARS = dict.fromkeys(map(ord, "\u200b\u200c\u200d\u2060\ufeff\u00ad\u180e\u200e\u200f\u202a\u202b\u202c\u202d\u202e"), None)
+
+#common look-alike letters from other alphabets -> the Latin letter they imitate
+HOMOGLYPHS = str.maketrans({
+    # Cyrillic
+    "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "і": "i", "ј": "j", "ѕ": "s",
+    "ԁ": "d", "ӏ": "l", "һ": "h", "ԛ": "q", "ԝ": "w",
+    "А": "A", "В": "B", "Е": "E", "К": "K", "М": "M", "Н": "H", "О": "O", "Р": "P", "С": "C",
+    "Т": "T", "Х": "X", "І": "I", "Ј": "J", "Ѕ": "S",
+    # Greek
+    "α": "a", "ο": "o", "ρ": "p", "ν": "v", "ι": "i", "κ": "k", "τ": "t", "υ": "u",
+    "Α": "A", "Β": "B", "Ε": "E", "Ζ": "Z", "Η": "H", "Ι": "I", "Κ": "K", "Μ": "M", "Ν": "N",
+    "Ο": "O", "Ρ": "P", "Τ": "T", "Υ": "Y", "Χ": "X",
+})
+
+
+def clean_text(text: str) -> str:
+    """
+    Undo common tricks that hide words from text rules:
+      1. NFKC normalization: fancy/full-width letters become plain ones ("ＰａｙＰａｌ" -> "PayPal")
+      2. remove invisible zero-width and direction characters
+      3. swap look-alike Cyrillic/Greek letters for the Latin letters they imitate
+    Only for matching text rules: never shown to the user and never used for URL checks.
+    """
+    if not text:
+        return text
+    text = unicodedata.normalize("NFKC", text)
+    text = text.translate(INVISIBLE_CHARS)
+    return text.translate(HOMOGLYPHS)
+
+
+def has_mixed_script(word: str) -> bool:
+    """True if one word mixes Latin letters with Cyrillic or Greek ones (a sign of a look-alike trick)."""
+    scripts = set()
+    for ch in word:
+        if ch.isalpha():
+            name = unicodedata.name(ch, "")
+            scripts.add("CYRILLIC" if name.startswith("CYRILLIC") else "GREEK" if name.startswith("GREEK")
+                        else "LATIN" if name.startswith("LATIN") else "OTHER")
+    return "LATIN" in scripts and bool(scripts & {"CYRILLIC", "GREEK"})

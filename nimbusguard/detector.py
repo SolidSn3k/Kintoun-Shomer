@@ -21,7 +21,7 @@ import re   ##regular expressions for matching rule patterns
 from pathlib import Path   ##handles file paths safely on Windows and Linux
 from urllib.parse import urlparse   ##splits URLs into parts WITHOUT connecting to them (FR-19)
 
-from .input_parser import parse_url   ##reuse the parser so URLs are broken down the same way everywhere
+from .input_parser import parse_url, clean_text   ##reuse the parser so URLs are broken down the same way everywhere
 
 DATA_DIR = Path(__file__).parent / "data"
 
@@ -946,7 +946,7 @@ def detect(text: str = "", from_header: str = None, subject: str = None, rules: 
     rules = rules or BASELINE_RULES
     if subject:
         text = f"Subject: {subject}\n{text}"   # Entry 8 fix 1: subject is scanned with the body, so each rule fires once
-    findings = check_text(text, rules)
+    findings = check_text(clean_text(text), rules)   # text rules see the cleaned-up text; URL checks below see the raw text
 
     #TODO (Entry 8 fix 2): count each link DOMAIN once, not each link (one domain repeated 3x scored 51)
     #check every link in the message, not just a pasted URL on its own
