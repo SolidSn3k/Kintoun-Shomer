@@ -724,7 +724,7 @@ def load_definitions(path: str = None) -> dict:
 # MAIN ENTRY POINT
 # ---------------------------------------------------------------------------
 
-def detect(text: str = "", from_header: str = None, rules: dict = None, blocklist: set = None) -> list:
+def detect(text: str = "", from_header: str = None, subject: str = None, rules: dict = None, blocklist: set = None) -> list:
     """
     Run every rule type in the right order and return all findings.
     Composite rules go last because they depend on the others.
@@ -732,11 +732,13 @@ def detect(text: str = "", from_header: str = None, rules: dict = None, blocklis
     Args:
         text:        message body or a single URL
         from_header: optional From: line; if missing, it's pulled from the text when present
+        subject:     optional Subject line; scanned together with the body
         rules:       optional rule set from load_definitions()
         blocklist:   optional local threat-intel domains for NG-R013
     """
     rules = rules or BASELINE_RULES
-    #TODO (Entry 8 fix 1): scan the Subject line too -- detect() only gets the body today
+    if subject:
+        text = f"Subject: {subject}\n{text}"   # Entry 8 fix 1: subject is scanned with the body, so each rule fires once
     findings = check_text(text, rules)
 
     #TODO (Entry 8 fix 2): count each link DOMAIN once, not each link (one domain repeated 3x scored 51)

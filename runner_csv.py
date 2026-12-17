@@ -20,7 +20,7 @@ caught = missed = false_alarms = legit_ok = 0
 
 with open(path, newline="", encoding="utf-8") as f:
     for row in csv.DictReader(f):
-        findings = detect(row["body"] or "", from_header=row["sender"] or "")
+        findings = detect(row["body"] or "", from_header=row["sender"] or "", subject=row.get("subject") or "")
         tier = score_findings(findings)["tier_status"]
         flagged = tier in ("MODERATE", "HIGH", "CRITICAL")
         is_phish = row["label"] == "1"

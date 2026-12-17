@@ -38,3 +38,9 @@ def test_rule_fires(text, rule):
 ])
 def test_rule_stays_quiet(text, rule):
     assert rule not in fired(text)
+
+
+def test_subject_line_is_scanned():
+    """Entry 8 fix 1: an alert that appears only in the subject is still caught."""
+    rule_ids = {f.rule_id for f in detector.detect("Please review", subject="Fraud alert: click here")}
+    assert "NG-R021" in rule_ids
