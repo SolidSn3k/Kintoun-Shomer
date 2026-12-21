@@ -17,10 +17,11 @@ def make(severity):
     )
 
 
-def test_no_findings_cannot_be_determined():
+def test_no_findings_says_no_warning_signs():
     result = score_findings([])
     assert result["total_score"] == 0
-    assert result["tier_status"] == "Unable to determine"
+    assert result["tier_status"] == "NO WARNING SIGNS"
+    assert "could not be verified" in result["message"]
 
 
 @pytest.mark.parametrize(

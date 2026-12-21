@@ -55,9 +55,11 @@ def score_findings(findings: list[Finding], verified_senders: list = None) -> di
                  "findings": []
                 }
    ###Findings return as zero when no flags are found##
+   ###Billy, Dec 21 2026: say plainly that nothing was found but the sender couldn't be confirmed##
     if not findings:  
         return  {"total_score": 0,
-                 "tier_status": "Unable to determine",
+                 "tier_status": "NO WARNING SIGNS",
+                 "message": "No warning signs found, but the sender could not be verified.",
                  "findings":[]
                 }
    #begin total score at zero

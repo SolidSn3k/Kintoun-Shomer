@@ -56,4 +56,4 @@ def test_spoofed_amazon_is_not_very_low():
 
 
 def test_no_auth_header_is_not_verified():
-    assert verdict("auto-confirm@amazon.com", "")["tier_status"] == "Unable to determine"
+    assert verdict("auto-confirm@amazon.com", "")["tier_status"] == "NO WARNING SIGNS"
