@@ -523,11 +523,16 @@ OFFICIAL_DOMAINS = {
     "netflix":   ["netflix.com"],
     "usps":      ["usps.com"],          #Billy, Dec 21 2026: delivery brands scammers fake most
     "ups":       ["ups.com"],
+    #Billy, Dec 21 2026: banks -- real senders seen in his inbox:
+    #  USAA.customer.service@mailcenter.usaa.com, Insurance@mem.usaa.com, notice@email.navyfederal.org
+    "usaa":        ["usaa.com"],
+    "navyfederal": ["navyfederal.org"],
+    "chase":       ["chase.com"],
 }
 
-#short brand names would match inside normal words ("ups" in groups, startups, cups),
-#so brands this short must be their own word: ups-delivery.com yes, groups.google.com no
-SHORT_BRAND_LEN = 4
+#some brand names hide inside normal words ("ups" in groups, "chase" in purchase),
+#so these must be their own word: ups-delivery.com yes, groups.google.com no
+WORD_ONLY_BRANDS = {"ups", "usps", "usaa", "chase"}
 
 #common link shorteners (NG-R011). They hide where the link really goes.
 URL_SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "cutt.ly", "rebrand.ly", "2shr.ink", "alias.live"}
@@ -536,7 +541,7 @@ URL_SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "
 LOOKALIKE_SWAPS = {"0": "o", "1": "l", "3": "e", "5": "s", "rn": "m", "vv": "w"}
 
 #short names scammers use in place of the full brand (Billy, Dec 21 2026: "AMZN")
-BRAND_ALIASES = {"amzn": "amazon"}
+BRAND_ALIASES = {"amzn": "amazon", "nfcu": "navyfederal"}
 
 MULTI_INDICATOR_THRESHOLD = 3     #NG-R015 fires at 3+ different rules (NIST multi-cue escalation)
 LOW_CONFIDENCE_THRESHOLD = 0.5    #FR-16: below this, the evidence is too weak to judge
@@ -601,11 +606,12 @@ def _brand_in(name: str) -> str:
     for short, brand in BRAND_ALIASES.items():
         cleaned = cleaned.replace(short, brand)
     words = set(re.split(r"[^a-z0-9]+", cleaned))
+    compact = re.sub(r"[^a-z0-9]", "", cleaned)   #"Navy Federal" / navy-federal -> navyfederal
     for brand in OFFICIAL_DOMAINS:
-        if len(brand) <= SHORT_BRAND_LEN:
+        if brand in WORD_ONLY_BRANDS:
             if brand in words:
                 return brand
-        elif brand in cleaned:
+        elif brand in compact:
             return brand
     return ""
 
