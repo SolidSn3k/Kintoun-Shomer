@@ -563,6 +563,33 @@ BASELINE_RULES = {
             "explanation": "A sender posing as IT or an email administrator is asking for your login, or is writing from a free personal email account. Real IT departments write from your organization's own domain."
         },
 
+        #header rule -- checked by check_name_domain()
+        #Billy, Dec 21 2026: the sender NAME is a website ("monkey.org") but the address is from
+        #somewhere else. LOW on its own -- some real newsletters do this (15 in the tuning set)
+        "NG-R029": {
+            "description": "Sender name shows a different website than the sending address",
+            "severity":    Severity.LOW,
+            "rule_type":   "header",
+            "status":      "experimental",
+            "patterns":    [],
+            "confidence":  0.0,                 # TODO: calibrate after testing
+            "mitre_id":    "T1656",
+            "explanation": "The sender's name shows one website, but the email actually came from a different domain. Scammers often put your own organization's domain in the name to look official."
+        },
+        #composite rule -- checked by check_composites()
+        #Billy, Dec 21 2026: climbs to MEDIUM with urgency or a password/sensitive ask
+        "NG-R030": {
+            "description": "Website-name mismatch paired with urgency or a credential request",
+            "severity":    Severity.MEDIUM,
+            "rule_type":   "composite",
+            "status":      "experimental",
+            "patterns":    [],
+            "requires_any": ["NG-R001", "NG-R002", "NG-R026"],
+            "confidence":  0.0,                 # TODO: calibrate after testing
+            "mitre_id":    "T1656",
+            "explanation": "The sender's name shows a different website than the real sending address, and the message pressures you or asks for your login. That combination is typical of phishing."
+        },
+
         # Mass-mailed message (header rule) -- Billy's design, Dec 21 2026:
         #   fires on "undisclosed recipients", a missing To: line (sent BCC), or 10+ CC addresses
         #   BCC itself is invisible to the receiver, so a hidden/missing To: line is how BCC shows up
@@ -945,6 +972,31 @@ def check_admin_sender(from_header: str, text: str = "", rules: dict = None) -> 
     return [_make_finding("NG-R027", from_header.strip(), rules)]
 
 
+NAME_DOMAIN = re.compile(r"\b((?:[a-z0-9-]+\.)+(?:com|org|net|edu|gov|info|biz|io|co|us|[a-z]{2}))\b", re.IGNORECASE)
+
+
+def check_name_domain(from_header: str, rules: dict = None) -> list:
+    """
+    NG-R029: the display name contains a website ("monkey.org") that is not
+    the domain the email was actually sent from.
+    Example:  "monkey.org" <postmaster@one-email.com>
+    """
+    rules = rules or BASELINE_RULES
+    if "NG-R029" not in rules or not from_header:
+        return []
+    match = re.match(r'\s*"?([^"<]*?)"?\s*<([^>]+)>', from_header)
+    if not match:
+        return []
+    name, address = match.group(1).lower(), match.group(2).strip().lower()
+    if "@" in name:
+        name = name.split("@", 1)[1]   #a full address in the name: compare its domain
+    sender_domain = address.rsplit("@", 1)[-1]
+    for site in NAME_DOMAIN.findall(name):
+        if not (sender_domain == site or sender_domain.endswith("." + site) or site.endswith("." + sender_domain)):
+            return [_make_finding("NG-R029", from_header.strip(), rules)]
+    return []
+
+
 def check_threat_intel(domain: str, blocklist: set = None, rules: dict = None) -> list:
     """
     NG-R013 (proposed): look up a domain in a LOCAL blocklist.
@@ -990,6 +1042,12 @@ def check_composites(text: str, findings: list, rules: dict = None) -> list:
         on_webmail = bool(webmail) and webmail.group(1).lower().rstrip(">") in FREE_WEBMAIL_DOMAINS
         if ask or on_webmail:
             extra.append(_make_finding("NG-R028", "NG-R027 + " + (", ".join(ask) if ask else "free webmail sender"), rules))
+
+    r030 = rules.get("NG-R030")
+    if r030 and "NG-R029" in fired:
+        ask = sorted(fired & set(r030.get("requires_any", [])))
+        if ask:
+            extra.append(_make_finding("NG-R030", "NG-R029 + " + ", ".join(ask), rules))
 
     if "NG-R015" in rules and len(fired) >= MULTI_INDICATOR_THRESHOLD:
         extra.append(_make_finding("NG-R015", ", ".join(sorted(fired)), rules))
@@ -1100,6 +1158,7 @@ def detect(text: str = "", from_header: str = None, subject: str = None, rules: 
         findings.extend(check_sender(from_header, rules))
         findings.extend(check_authentication(text, from_header, rules))
         findings.extend(check_admin_sender(from_header, text, rules))
+        findings.extend(check_name_domain(from_header, rules))
     findings.extend(check_recipients(text, rules))
 
     findings.extend(check_composites(text, findings, rules))
