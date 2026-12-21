@@ -34,3 +34,26 @@ def test_no_auth_header_not_enough_evidence():
 
 def test_non_brand_sender_ignored():
     assert not r025("friend@example.com", DMARC_FAIL)
+
+
+# --- "risk is very low" for known legitimate senders (Billy, Dec 21 2026) ---
+from nimbusguard.scorer import score_findings
+
+
+def verdict(sender, auth):
+    text = f"{auth}From: {sender}\nTo: me@gmail.com\nSubject: Shipped\n\nYour order shipped."
+    return score_findings(detector.detect(text), detector.verified_senders(text))
+
+
+def test_verified_amazon_is_very_low():
+    r = verdict('"Amazon.com" <shipment-tracking@amazon.com>', PASS)
+    assert r["tier_status"] == "VERY LOW"
+    assert "shipment-tracking@amazon.com" in r["message"]
+
+
+def test_spoofed_amazon_is_not_very_low():
+    assert verdict('"Amazon.com" <auto-confirm@amazon.com>', DMARC_FAIL)["tier_status"] != "VERY LOW"
+
+
+def test_no_auth_header_is_not_verified():
+    assert verdict("auto-confirm@amazon.com", "")["tier_status"] == "Unable to determine"

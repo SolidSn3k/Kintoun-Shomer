@@ -38,11 +38,22 @@ class FindingValidationError(ValueError):
 ###findings are gathered and then scored or tallied then given one of the 4 tiers if no finding is found
 ###then function below handles when findings are not found,
 ###--------------------------------------------------------------
-def score_findings(findings: list[Finding]) -> dict:
+def score_findings(findings: list[Finding], verified_senders: list = None) -> dict:
     """
     Take the list of Finding objects from detector.detect()
     and return the score, the tier, and the findings.
+
+    verified_senders: optional list from detector.verified_senders() -- addresses
+    from a brand's real domain that passed SPF/DKIM/DMARC (Billy, Dec 21 2026)
     """
+   ###no flags AND a known legitimate sender -> risk is very low (Billy, Dec 21 2026)##
+    if not findings and verified_senders:
+        return  {"total_score": 0,
+                 "tier_status": "VERY LOW",
+                 "message": "Risk is very low. The following addresses are known as legitimate: "
+                            + ", ".join(verified_senders),
+                 "findings": []
+                }
    ###Findings return as zero when no flags are found##
     if not findings:  
         return  {"total_score": 0,

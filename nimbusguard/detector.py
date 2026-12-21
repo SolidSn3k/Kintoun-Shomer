@@ -771,6 +771,35 @@ def check_authentication(text: str, from_header: str = None, rules: dict = None)
     return []
 
 
+def verified_senders(text: str, from_header: str = None) -> list:
+    """
+    Billy, Dec 21 2026: list the sender addresses that are KNOWN LEGITIMATE.
+    An address counts only when BOTH are true:
+      1. it is from a brand's real domain (OFFICIAL_DOMAINS, e.g. auto-confirm@amazon.com)
+      2. the Authentication-Results header shows DMARC pass, or SPF and DKIM both pass
+    A matching domain alone is not proof -- scammers spoof real addresses.
+    This is not a finding; scorer.py uses it to say "risk is very low".
+    """
+    if from_header is None:
+        header = re.search(r"^From:\s*(.+)$", text or "", re.MULTILINE)
+        from_header = header.group(1) if header else None
+    addr = re.search(r"[\w.+-]+@([\w-]+(?:\.[\w-]+)+)", from_header or "")
+    if not addr:
+        return []
+    domain = addr.group(1).lower()
+    brand = _brand_in(domain)
+    if not brand or not _is_official(domain, brand):
+        return []
+    auth = re.search(r"^Authentication-Results:(.*(?:\n[ \t].*)*)", text or "", re.MULTILINE | re.IGNORECASE)
+    if not auth:
+        return []   #can't confirm without the authentication results
+    results = auth.group(1).lower()
+    passed = lambda check: re.search(check + r"\s*=\s*pass\b", results) is not None
+    if passed("dmarc") or (passed("spf") and passed("dkim")):
+        return [addr.group(0).lower()]
+    return []
+
+
 def check_threat_intel(domain: str, blocklist: set = None, rules: dict = None) -> list:
     """
     NG-R013 (proposed): look up a domain in a LOCAL blocklist.

@@ -7,7 +7,7 @@ Usage:
 """
 import sys
 
-from nimbusguard.detector import detect
+from nimbusguard.detector import detect, verified_senders
 from nimbusguard.input_parser import validate_input
 from nimbusguard.scorer import score_findings
 
@@ -18,8 +18,10 @@ def analyze(text: str) -> int:
         print(f"Input rejected: {check['error']}")
         return 2
 
-    result = score_findings(detect(text))
+    result = score_findings(detect(text), verified_senders(text))
     print(f"Risk tier: {result['tier_status']} (score {result['total_score']})")
+    if result.get("message"):
+        print(f"  {result['message']}")
     for f in result["findings"]:
         print(f"  [{f.severity.value.upper()}] {f.rule_id}: {f.description}  ->  \"{f.matched_text}\"")
     return 0
