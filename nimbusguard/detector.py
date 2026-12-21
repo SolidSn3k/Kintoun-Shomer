@@ -504,10 +504,49 @@ BASELINE_RULES = {
                             r"\b(?:mailbox|e-?mail\s+account)\s+(?:will\s+be|has\s+been|is)\s+(?:closed|deactivated|suspended|blocked|disabled|terminated)\b",
                             r"\bmailbox\s+(?:is\s+)?(?:full|over\s*quota|has\s+exceeded)\b",
                             r"\blow\s+security\s+verification\b",
-                            r"\bre-?validate\s+your\s+(?:mailbox|e-?mail|account)\b",],
+                            r"\bre-?validate\s+your\s+(?:mailbox|e-?mail|account)\b",
+                            # fake email-admin lines (Billy, Dec 21 2026 -- 2nd missed batch, ~60 emails, 0 legitimate)
+                            r"\bupdate\s+(?:your\s+)?e-?mail\s+password\b",
+                            r"\bupgrade\s+(?:your\s+)?mail\s*box\b",
+                            r"\bincoming\s+(?:e-?)?mails?\s+(?:are\s+|is\s+)?(?:on\s+|in\s+)?pending\b",
+                            r"\b(?:delete|deactivate|terminate)\s+your\s+(?:e-?mail|mailbox)(?:\s+account)?\b",
+                            r"\b(?:closure\s+of\s+your\s+e-?mail|e-?mail\s+deactivation)\b",
+                            r"\brecover\s+(?:your\s+)?(?:delayed|pending|rejected)\s+(?:e-?)?(?:mails?|messages)\b",
+                            r"\baccount\s+version\s+is\s+outdated\b",],
             "confidence":  0.0,                 # TODO: calibrate after testing
             "mitre_id":    "T1598.003",
             "explanation": "This message tries to get your email password, for example by claiming it expired or your mailbox will be closed. Real email providers do not ask you to log in through a link to keep your mailbox."
+        },
+
+        #header rule -- checked by check_admin_sender()
+        #Billy, Dec 21 2026: IT really does email people, so LOW on its own.
+        #It is NOT flagged when the sender's domain matches the recipient's own domain (your company's IT).
+        "NG-R027": {
+            "description": "Sender name claims to be IT or an email administrator",
+            "severity":    Severity.LOW,
+            "rule_type":   "header",
+            "status":      "experimental",
+            "patterns":    [r"\b(?:e-?mail|mail|web|server|system|it|account)\s*-?\s*(?:admin|administrator|adminstrator|team|services?|support|verification|notification|update|security)\b",
+                            r"\bhelp\s*-?\s*desk\b",
+                            r"\bmailer[\s-]*daemon\b",],
+            "confidence":  0.0,                 # TODO: calibrate after testing
+            "mitre_id":    "T1656",
+            "explanation": "The sender calls itself IT, a help desk or an email administrator, but it is not from your own organization's domain."
+        },
+        #composite rule -- checked by check_composites()
+        #Billy, Dec 21 2026: the fake-IT name climbs when it pairs with a password/sensitive ask,
+        #or when it comes from a free webmail address -- "unless you work for Gmail, it's likely not IT"
+        #(a plain link was tried first: 14 legit EDIS alert emails tripped it on the tuning set)
+        "NG-R028": {
+            "description": "Fake IT/admin sender paired with a link or credential request",
+            "severity":    Severity.MEDIUM,
+            "rule_type":   "composite",
+            "status":      "experimental",
+            "patterns":    [],
+            "requires_any": ["NG-R002", "NG-R026"],   #credential half; a free-webmail sender also counts
+            "confidence":  0.0,                 # TODO: calibrate after testing
+            "mitre_id":    "T1656",
+            "explanation": "A sender posing as IT or an email administrator is asking for your login, or is writing from a free personal email account. Real IT departments write from your organization's own domain."
         },
 
         # Mass-mailed message (header rule) -- Billy's design, Dec 21 2026:
@@ -574,6 +613,11 @@ URL_SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "
 
 #characters scammers swap to fake a brand name (NG-R005). Undoing the swap reveals the brand.
 LOOKALIKE_SWAPS = {"0": "o", "1": "l", "3": "e", "5": "s", "rn": "m", "vv": "w"}
+
+#free personal email providers -- real company IT doesn't write from these (NG-R028)
+FREE_WEBMAIL_DOMAINS = {"gmail.com", "googlemail.com", "yahoo.com", "ymail.com", "outlook.com", "hotmail.com",
+                        "live.com", "msn.com", "aol.com", "mail.com", "gmx.com", "gmx.net", "icloud.com",
+                        "me.com", "protonmail.com", "proton.me", "yandex.com", "zoho.com"}
 
 #short names scammers use in place of the full brand (Billy, Dec 21 2026: "AMZN")
 BRAND_ALIASES = {"amzn": "amazon", "nfcu": "navyfederal", "amex": "americanexpress"}
@@ -862,6 +906,31 @@ def verified_senders(text: str, from_header: str = None) -> list:
     return []
 
 
+def check_admin_sender(from_header: str, text: str = "", rules: dict = None) -> list:
+    """
+    NG-R027: the sender NAME claims to be IT / help desk / email admin.
+    Not flagged when the sender's domain is the recipient's own domain
+    (found on the To: line), because that's your company's real IT.
+    """
+    rules = rules or BASELINE_RULES
+    rule = rules.get("NG-R027")
+    if not rule or not from_header:
+        return []
+    match = re.match(r'\s*"?([^"<]*?)"?\s*<([^>]+)>', from_header)
+    if not match:
+        return []
+    name, address = match.group(1).strip(), match.group(2).strip().lower()
+    if not any(re.search(p, name, re.IGNORECASE) for p in rule["patterns"]):
+        return []
+    sender_domain = address.rsplit("@", 1)[-1]
+    to_line = re.search(r"^To:[ \t]*(.*)$", text or "", re.MULTILINE | re.IGNORECASE)
+    if to_line:
+        for dom in re.findall(r"@([\w-]+(?:\.[\w-]+)+)", to_line.group(1).lower()):
+            if sender_domain == dom or sender_domain.endswith("." + dom) or dom.endswith("." + sender_domain):
+                return []   #same organization -- your own IT
+    return [_make_finding("NG-R027", from_header.strip(), rules)]
+
+
 def check_threat_intel(domain: str, blocklist: set = None, rules: dict = None) -> list:
     """
     NG-R013 (proposed): look up a domain in a LOCAL blocklist.
@@ -898,6 +967,15 @@ def check_composites(text: str, findings: list, rules: dict = None) -> list:
         has_link = bool(URL_IN_TEXT.search(text or ""))
         if lure or has_link:
             extra.append(_make_finding("NG-R023", "NG-R022 + " + (", ".join(lure) if lure else "link"), rules))
+
+    r028 = rules.get("NG-R028")
+    if r028 and "NG-R027" in fired:
+        ask = sorted(fired & set(r028.get("requires_any", [])))
+        admin = next(f for f in findings if f.rule_id == "NG-R027")
+        webmail = re.search(r"@([\w.-]+)", admin.matched_text or "")
+        on_webmail = bool(webmail) and webmail.group(1).lower().rstrip(">") in FREE_WEBMAIL_DOMAINS
+        if ask or on_webmail:
+            extra.append(_make_finding("NG-R028", "NG-R027 + " + (", ".join(ask) if ask else "free webmail sender"), rules))
 
     if "NG-R015" in rules and len(fired) >= MULTI_INDICATOR_THRESHOLD:
         extra.append(_make_finding("NG-R015", ", ".join(sorted(fired)), rules))
@@ -1007,6 +1085,7 @@ def detect(text: str = "", from_header: str = None, subject: str = None, rules: 
     if from_header:
         findings.extend(check_sender(from_header, rules))
         findings.extend(check_authentication(text, from_header, rules))
+        findings.extend(check_admin_sender(from_header, text, rules))
     findings.extend(check_recipients(text, rules))
 
     findings.extend(check_composites(text, findings, rules))
