@@ -512,7 +512,15 @@ BASELINE_RULES = {
                             r"\b(?:delete|deactivate|terminate)\s+your\s+(?:e-?mail|mailbox)(?:\s+account)?\b",
                             r"\b(?:closure\s+of\s+your\s+e-?mail|e-?mail\s+deactivation)\b",
                             r"\brecover\s+(?:your\s+)?(?:delayed|pending|rejected)\s+(?:e-?)?(?:mails?|messages)\b",
-                            r"\baccount\s+version\s+is\s+outdated\b",],
+                            r"\baccount\s+version\s+is\s+outdated\b",
+                            # 3rd missed batch (Dec 21 2026): more wordings of the same mailbox scam
+                            r"\b(?:e-?mail(?:box)?|outlook|mailbox)\s+password\s+(?:will\s+)?(?:soon\s+)?expire",
+                            r"\b(?:re-?)?validate\s+(?:your\s+)?(?:e-?mail|mailbox)(?:\s+(?:account|password))?\b",
+                            r"\bverify\s+your\s+e-?mail\b",
+                            r"\b(?:exceeded|over)\s+(?:its|your|the)\s+(?:storage|mailbox|quota)\s*(?:limit|quota|size)?\b",
+                            r"\b(?:your\s+)?e-?mail\s+will\s+be\s+(?:blocked|suspended|deactivated|closed)\b",
+                            r"\bmessages?\s+(?:couldn['’]?t|could\s+not|were\s+not)\s+be\s+delivered\s+due\s+to\b",
+                            r"\bmessages?\s+(?:will\s+be\s+|are\s+)?(?:placed\s+)?on\s+hold\b.{0,60}\b(?:validate|verify|upgrade)\b",],
             "confidence":  0.0,                 # TODO: calibrate after testing
             "mitre_id":    "T1598.003",
             "explanation": "This message tries to get your email password, for example by claiming it expired or your mailbox will be closed. Real email providers do not ask you to log in through a link to keep your mailbox."
@@ -526,7 +534,7 @@ BASELINE_RULES = {
             "severity":    Severity.LOW,
             "rule_type":   "header",
             "status":      "experimental",
-            "patterns":    [r"\b(?:e-?mail|mail|web|server|system|it|account)\s*-?\s*(?:admin|administrator|administration|adminstrator|team|services?|support|verification|notification|update|security)\b",
+            "patterns":    [r"\b(?:e-?mail|mail|web|server|system|it|account)\s*-?\s*(?:admin|administrator|administration|adminstrator|team|support|verification|notification|update|security)\b",
                             r"\bhelp\s*-?\s*desk\b",
                             r"\bmailer[\s-]*daemon\b",],
             "confidence":  0.0,                 # TODO: calibrate after testing
@@ -543,7 +551,7 @@ BASELINE_RULES = {
             "rule_type":   "composite",
             "status":      "experimental",
             "patterns":    [],
-            "requires_any": ["NG-R002", "NG-R026"],   #credential half; a free-webmail sender also counts
+            "requires_any": ["NG-R001", "NG-R002", "NG-R026"],   #urgency or credential half; a free-webmail sender also counts
             "confidence":  0.0,                 # TODO: calibrate after testing
             "mitre_id":    "T1656",
             "explanation": "A sender posing as IT or an email administrator is asking for your login, or is writing from a free personal email account. Real IT departments write from your organization's own domain."

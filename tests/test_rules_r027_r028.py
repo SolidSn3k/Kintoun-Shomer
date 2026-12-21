@@ -38,3 +38,19 @@ def test_new_mailbox_phrases_in_r026():
     for t in ["Please upgrade your mailbox now", "Your incoming mails are on pending",
               "Restore: recover delayed messages below", "your Account version is outdated"]:
         assert "NG-R026" in {f.rule_id for f in detector.check_text(t)}, t
+
+
+def test_fake_it_plus_urgency_pairs():
+    text = 'From: "Email Administrator" <no-reply@feedbackse.com>\nTo: jose@monkey.org\n\nLAST WARNING: act now or lose access.'
+    assert "NG-R028" in ids(text)
+
+
+def test_generic_email_service_name_not_it():
+    assert not detector.check_admin_sender('"EDIS Email Service" <edismail@incident.com>', "")
+
+
+def test_third_batch_mailbox_phrases():
+    for t in ["Your e-mailbox password will soon expire", "Please Click Here to Validate your email account",
+              "Your Outlook Exceeded its storage limit", "Your email will be blocked within the next 24hours",
+              "Your recent outgoing messages couldn't be delivered due to lack of updating"]:
+        assert "NG-R026" in {f.rule_id for f in detector.check_text(t)}, t
