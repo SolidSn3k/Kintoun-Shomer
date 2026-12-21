@@ -1,6 +1,6 @@
 """
 Regression tests for the Dec 21 2026 additions:
-  - sender address that is itself a brand lookalike (NG-R005 on the From: address)
+  - sender address that is itself a brand lookalike (NG-R024)
   - AMZN treated as Amazon
   - NG-R023: mass mailing paired with a link or a romance/package lure
 """
@@ -13,11 +13,11 @@ def ids(text):
 
 
 def test_lookalike_sender_domain_fires():
-    assert any(f.rule_id == "NG-R005" for f in detector.check_sender("support@amaz0n-help.com"))
+    assert any(f.rule_id == "NG-R024" for f in detector.check_sender("support@amaz0n-help.com"))
 
 
 def test_amzn_sender_domain_fires():
-    assert any(f.rule_id == "NG-R005" for f in detector.check_sender('"Orders" <orders@amzn-support.net>'))
+    assert any(f.rule_id == "NG-R024" for f in detector.check_sender('"Orders" <orders@amzn-support.net>'))
 
 
 def test_amzn_display_name_spoof_fires():
@@ -53,3 +53,12 @@ def test_mass_mail_alone_does_not_pair():
 def test_pairing_is_medium():
     f = [x for x in detector.detect("From: a@b.com\n\nhttps://x.example") if x.rule_id == "NG-R023"]
     assert f and f[0].severity == Severity.MEDIUM
+
+
+def test_sender_lookalike_is_high():
+    f = detector.check_sender("support@amaz0n-help.com")[0]
+    assert f.rule_id == "NG-R024" and f.severity == Severity.HIGH
+
+
+def test_real_amazon_order_email_quiet():
+    assert not detector.check_sender('"Amazon.com" <auto-confirm@amazon.com>')

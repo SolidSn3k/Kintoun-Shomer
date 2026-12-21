@@ -459,6 +459,20 @@ BASELINE_RULES = {
             "explanation": "This message was blasted to a large or hidden list AND contains a link or a common scam lure. That combination is typical of phishing campaigns."
         },
 
+        #header rule -- checked by check_sender()
+        #Billy, Dec 21 2026: the sender's OWN address is a brand lookalike (amaz0n-help.com, amzn-support.net)
+        #HIGH on its own -- real brands send from their real domain (e.g. auto-confirm@amazon.com)
+        "NG-R024": {
+            "description": "Sender address imitates a known brand",
+            "severity":    Severity.HIGH,
+            "rule_type":   "header",
+            "status":      "experimental",
+            "patterns":    [],
+            "confidence":  0.0,                 # TODO: calibrate after testing
+            "mitre_id":    "T1566",
+            "explanation": "The sender pretends to be a known brand but isn't from its real address."
+        },
+
         # Mass-mailed message (header rule) -- Billy's design, Dec 21 2026:
         #   fires on "undisclosed recipients", a missing To: line (sent BCC), or 10+ CC addresses
         #   BCC itself is invisible to the receiver, so a hidden/missing To: line is how BCC shows up
@@ -661,8 +675,8 @@ def check_sender(from_header: str, rules: dict = None) -> list:
 
     #sender's own domain is a lookalike (amaz0n-help.com, amzn-support.net) -- Billy, Dec 21 2026
     domain_brand = _brand_in(sender_domain)
-    if domain_brand and not _is_official(sender_domain, domain_brand) and "NG-R005" in rules:
-        findings.append(_make_finding("NG-R005", address, rules))
+    if domain_brand and not _is_official(sender_domain, domain_brand) and "NG-R024" in rules:
+        findings.append(_make_finding("NG-R024", address, rules))
     return findings
 
 
