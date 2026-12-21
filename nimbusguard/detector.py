@@ -444,6 +444,21 @@ BASELINE_RULES = {
             "explanation": "This message claims there is suspicious financial activity, an unauthorized transaction or a restriction on your account. Scammers may impersonate financial institutions to obtain your credentials or financial information. Verify the alert through your bank's official app or a trusted phone number."
         },
 
+        #composite rule -- checked by check_composites()
+        #Billy, Dec 21 2026: mass mailing alone is LOW, but it counts more when it pairs with
+        #a link, a romance lure (NG-R018) or a fake package notice (NG-R019)
+        "NG-R023": {
+            "description": "Mass-mailed message paired with a scam lure or link",
+            "severity":    Severity.MEDIUM,
+            "rule_type":   "composite",
+            "status":      "experimental",
+            "patterns":    [],
+            "requires_any": ["NG-R018", "NG-R019"],   #the lure half; any link in the message also counts
+            "confidence":  0.0,                 # TODO: calibrate after testing
+            "mitre_id":    "T1566",
+            "explanation": "This message was blasted to a large or hidden list AND contains a link or a common scam lure. That combination is typical of phishing campaigns."
+        },
+
         # Mass-mailed message (header rule) -- Billy's design, Dec 21 2026:
         #   fires on "undisclosed recipients", a missing To: line (sent BCC), or 10+ CC addresses
         #   BCC itself is invisible to the receiver, so a hidden/missing To: line is how BCC shows up
@@ -473,7 +488,7 @@ OFFICIAL_DOMAINS = {
     "paypal":    ["paypal.com"],
     "microsoft": ["microsoft.com", "live.com", "outlook.com", "office.com"],
     "apple":     ["apple.com", "icloud.com"],
-    "amazon":    ["amazon.com"],
+    "amazon":    ["amazon.com", "amzn.com", "amzn.to"],
     "google":    ["google.com", "gmail.com"],
     "netflix":   ["netflix.com"],
 }
@@ -483,6 +498,9 @@ URL_SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "
 
 #characters scammers swap to fake a brand name (NG-R005). Undoing the swap reveals the brand.
 LOOKALIKE_SWAPS = {"0": "o", "1": "l", "3": "e", "5": "s", "rn": "m", "vv": "w"}
+
+#short names scammers use in place of the full brand (Billy, Dec 21 2026: "AMZN")
+BRAND_ALIASES = {"amzn": "amazon"}
 
 MULTI_INDICATOR_THRESHOLD = 3     #NG-R015 fires at 3+ different rules (NIST multi-cue escalation)
 LOW_CONFIDENCE_THRESHOLD = 0.5    #FR-16: below this, the evidence is too weak to judge
@@ -544,6 +562,8 @@ def _brand_in(name: str) -> str:
     cleaned = name.lower()
     for fake, real in LOOKALIKE_SWAPS.items():
         cleaned = cleaned.replace(fake, real)
+    for short, brand in BRAND_ALIASES.items():
+        cleaned = cleaned.replace(short, brand)
     for brand in OFFICIAL_DOMAINS:
         if brand in cleaned:
             return brand
@@ -621,18 +641,29 @@ def check_sender(from_header: str, rules: dict = None) -> list:
     Returns:
         A list with one Finding if the sender is mismatched, otherwise empty
     """
+    rules = rules or BASELINE_RULES
+    findings = []
     #split  "Display Name" <user@domain>  into its two parts
     match = re.match(r'\s*"?([^"<]*?)"?\s*<([^>]+)>', from_header or "")
-    if not match:
-        return []   #no display name to compare -- not enough evidence either way
-    display_name, address = match.group(1).strip(), match.group(2).strip().lower()
+    if match:
+        display_name, address = match.group(1).strip(), match.group(2).strip().lower()
+    else:
+        bare = re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", from_header or "")   #plain  user@domain  with no display name
+        if not bare:
+            return []
+        display_name, address = "", bare.group(0).lower()
     sender_domain = address.rsplit("@", 1)[-1]
 
     #mismatch if the name claims a brand but the address isn't from that brand's domain
-    brand = _brand_in(display_name)
+    brand = _brand_in(display_name) if display_name else ""
     if brand and not _is_official(sender_domain, brand):
-        return [_make_finding("NG-R003", from_header.strip(), rules)]
-    return []
+        findings.append(_make_finding("NG-R003", from_header.strip(), rules))
+
+    #sender's own domain is a lookalike (amaz0n-help.com, amzn-support.net) -- Billy, Dec 21 2026
+    domain_brand = _brand_in(sender_domain)
+    if domain_brand and not _is_official(sender_domain, domain_brand) and "NG-R005" in rules:
+        findings.append(_make_finding("NG-R005", address, rules))
+    return findings
 
 
 LONG_CC_THRESHOLD = 10     #NG-R022 fires at 10+ CC addresses (team threads usually CC fewer)
@@ -689,6 +720,7 @@ def check_composites(text: str, findings: list, rules: dict = None) -> list:
     Rules built from OTHER findings, so they must run last.
       NG-R010: impersonated name + a sensitive-action rule
       NG-R015: several independent rules fired (NIST multi-cue escalation)
+      NG-R023: mass-mailed (NG-R022) + a link or a romance/package lure
     """
     rules = rules or BASELINE_RULES
     fired = {f.rule_id for f in findings}
@@ -701,6 +733,13 @@ def check_composites(text: str, findings: list, rules: dict = None) -> list:
             if match:
                 extra.append(_make_finding("NG-R010", match.group(0), rules))
                 break
+
+    r023 = rules.get("NG-R023")
+    if r023 and "NG-R022" in fired:
+        lure = sorted(fired & set(r023.get("requires_any", [])))
+        has_link = bool(URL_IN_TEXT.search(text or ""))
+        if lure or has_link:
+            extra.append(_make_finding("NG-R023", "NG-R022 + " + (", ".join(lure) if lure else "link"), rules))
 
     if "NG-R015" in rules and len(fired) >= MULTI_INDICATOR_THRESHOLD:
         extra.append(_make_finding("NG-R015", ", ".join(sorted(fired)), rules))
