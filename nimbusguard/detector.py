@@ -526,7 +526,7 @@ BASELINE_RULES = {
             "severity":    Severity.LOW,
             "rule_type":   "header",
             "status":      "experimental",
-            "patterns":    [r"\b(?:e-?mail|mail|web|server|system|it|account)\s*-?\s*(?:admin|administrator|adminstrator|team|services?|support|verification|notification|update|security)\b",
+            "patterns":    [r"\b(?:e-?mail|mail|web|server|system|it|account)\s*-?\s*(?:admin|administrator|administration|adminstrator|team|services?|support|verification|notification|update|security)\b",
                             r"\bhelp\s*-?\s*desk\b",
                             r"\bmailer[\s-]*daemon\b",],
             "confidence":  0.0,                 # TODO: calibrate after testing
