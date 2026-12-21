@@ -473,6 +473,22 @@ BASELINE_RULES = {
             "explanation": "The sender pretends to be a known brand but isn't from its real address."
         },
 
+        #header rule -- checked by check_authentication()
+        #Billy, Dec 21 2026: a matching domain is NOT proof on its own -- scammers spoof real addresses.
+        #Real brand mail (auto-confirm@, shipment-tracking@, return@amazon.com) is trusted only when
+        #the receiving server's Authentication-Results show SPF/DKIM/DMARC passing (Gmail's blue check is built on this)
+        #Amazon asks for spoofed mail to be reported to stop-spoofing@amazon.com / reportascam@amazon.com
+        "NG-R025": {
+            "description": "Brand sender failed email authentication (likely spoofed)",
+            "severity":    Severity.HIGH,
+            "rule_type":   "header",
+            "status":      "experimental",
+            "patterns":    [],
+            "confidence":  0.0,                 # TODO: calibrate after testing
+            "mitre_id":    "T1566",
+            "explanation": "This message claims to come from a known brand's real address, but it failed the email authentication checks (SPF, DKIM or DMARC) that real messages from that brand pass. The sender address is likely spoofed."
+        },
+
         # Mass-mailed message (header rule) -- Billy's design, Dec 21 2026:
         #   fires on "undisclosed recipients", a missing To: line (sent BCC), or 10+ CC addresses
         #   BCC itself is invisible to the receiver, so a hidden/missing To: line is how BCC shows up
@@ -718,6 +734,43 @@ def check_recipients(text: str, rules: dict = None) -> list:
     return []
 
 
+def check_authentication(text: str, from_header: str = None, rules: dict = None) -> list:
+    """
+    NG-R025: the From: address is a brand's REAL domain (e.g. amazon.com),
+    but the Authentication-Results header shows the message failed DMARC,
+    or failed both SPF and DKIM. That means the address was spoofed.
+
+    No Authentication-Results header (a pasted body) -> no finding:
+    not enough evidence either way.
+    """
+    rules = rules or BASELINE_RULES
+    if "NG-R025" not in rules or not from_header:
+        return []
+    addr = re.search(r"[\w.+-]+@([\w-]+(?:\.[\w-]+)+)", from_header)
+    if not addr:
+        return []
+    domain = addr.group(1).lower()
+    brand = _brand_in(domain)
+    if not brand or not _is_official(domain, brand):
+        return []   #not a real brand domain -- NG-R024 / NG-R003 handle lookalikes
+
+    #header can wrap onto indented lines, so read it up to the next header line
+    auth = re.search(r"^Authentication-Results:(.*(?:\n[ \t].*)*)", text or "", re.MULTILINE | re.IGNORECASE)
+    if not auth:
+        return []
+    results = auth.group(1).lower()
+
+    def result(check):
+        m = re.search(check + r"\s*=\s*(\w+)", results)
+        return m.group(1) if m else None
+
+    dmarc, spf, dkim = result("dmarc"), result("spf"), result("dkim")
+    failed = {"fail", "softfail", "none", "permerror"}
+    if dmarc == "fail" or (spf in failed and dkim in failed):
+        return [_make_finding("NG-R025", f"{addr.group(0)} (spf={spf}, dkim={dkim}, dmarc={dmarc})", rules)]
+    return []
+
+
 def check_threat_intel(domain: str, blocklist: set = None, rules: dict = None) -> list:
     """
     NG-R013 (proposed): look up a domain in a LOCAL blocklist.
@@ -862,6 +915,7 @@ def detect(text: str = "", from_header: str = None, subject: str = None, rules: 
         from_header = header.group(1) if header else None
     if from_header:
         findings.extend(check_sender(from_header, rules))
+        findings.extend(check_authentication(text, from_header, rules))
     findings.extend(check_recipients(text, rules))
 
     findings.extend(check_composites(text, findings, rules))
