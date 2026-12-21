@@ -521,7 +521,13 @@ OFFICIAL_DOMAINS = {
     "amazon":    ["amazon.com", "amzn.com", "amzn.to"],
     "google":    ["google.com", "gmail.com"],
     "netflix":   ["netflix.com"],
+    "usps":      ["usps.com"],          #Billy, Dec 21 2026: delivery brands scammers fake most
+    "ups":       ["ups.com"],
 }
+
+#short brand names would match inside normal words ("ups" in groups, startups, cups),
+#so brands this short must be their own word: ups-delivery.com yes, groups.google.com no
+SHORT_BRAND_LEN = 4
 
 #common link shorteners (NG-R011). They hide where the link really goes.
 URL_SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "cutt.ly", "rebrand.ly", "2shr.ink", "alias.live"}
@@ -594,8 +600,12 @@ def _brand_in(name: str) -> str:
         cleaned = cleaned.replace(fake, real)
     for short, brand in BRAND_ALIASES.items():
         cleaned = cleaned.replace(short, brand)
+    words = set(re.split(r"[^a-z0-9]+", cleaned))
     for brand in OFFICIAL_DOMAINS:
-        if brand in cleaned:
+        if len(brand) <= SHORT_BRAND_LEN:
+            if brand in words:
+                return brand
+        elif brand in cleaned:
             return brand
     return ""
 
