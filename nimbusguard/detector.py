@@ -489,6 +489,27 @@ BASELINE_RULES = {
             "explanation": "This message claims to come from a known brand's real address, but it failed the email authentication checks (SPF, DKIM or DMARC) that real messages from that brand pass. The sender address is likely spoofed."
         },
 
+        # Credential / mailbox harvesting -- Billy, Dec 21 2026: HIGH
+        # Tuning set: ~80 missed phishing emails used these lines; 0 legitimate emails did
+        # Source: CISA "Avoiding Social Engineering and Phishing Attacks"; MITRE T1566 / T1598
+        "NG-R026": {
+            "description": "Password or mailbox credential harvesting",
+            "severity":    Severity.HIGH,
+            "rule_type":   "text",
+            "status":      "experimental",
+            "patterns":    [r"\bpassword\s+(?:has\s+|will\s+)?expir(?:ed|es|e|ing)\b",
+                            r"\b(?:log\s*-?\s*in|sign\s*-?\s*in)\s+with\s+your\s+e-?mail(?:\s+address)?\s+and\s+password\b",
+                            r"\bverify\s+your\s+(?:password|mailbox|e-?mail\s+account)\b",
+                            r"\bconfirm\s+your\s+log\s*-?\s*in\s+(?:credentials|details)\b",
+                            r"\b(?:mailbox|e-?mail\s+account)\s+(?:will\s+be|has\s+been|is)\s+(?:closed|deactivated|suspended|blocked|disabled|terminated)\b",
+                            r"\bmailbox\s+(?:is\s+)?(?:full|over\s*quota|has\s+exceeded)\b",
+                            r"\blow\s+security\s+verification\b",
+                            r"\bre-?validate\s+your\s+(?:mailbox|e-?mail|account)\b",],
+            "confidence":  0.0,                 # TODO: calibrate after testing
+            "mitre_id":    "T1598.003",
+            "explanation": "This message tries to get your email password, for example by claiming it expired or your mailbox will be closed. Real email providers do not ask you to log in through a link to keep your mailbox."
+        },
+
         # Mass-mailed message (header rule) -- Billy's design, Dec 21 2026:
         #   fires on "undisclosed recipients", a missing To: line (sent BCC), or 10+ CC addresses
         #   BCC itself is invisible to the receiver, so a hidden/missing To: line is how BCC shows up
@@ -529,11 +550,24 @@ OFFICIAL_DOMAINS = {
     "usaa":        ["usaa.com"],
     "navyfederal": ["navyfederal.org"],
     "chase":       ["chase.com"],
+    #Billy, Dec 21 2026: brands faked in the sender NAME in the tuning set's missed emails
+    "americanexpress": ["americanexpress.com", "aexp.com"],
+    "wellsfargo":      ["wellsfargo.com"],
+    "bankofamerica":   ["bankofamerica.com", "bofa.com"],
+    "capitalone":      ["capitalone.com"],
+    "citibank":        ["citi.com", "citibank.com"],
+    "dropbox":         ["dropbox.com", "dropboxmail.com"],
+    "docusign":        ["docusign.com", "docusign.net"],
+    "adobe":           ["adobe.com"],
+    "fedex":           ["fedex.com"],
+    "dhl":             ["dhl.com"],
+    "ebay":            ["ebay.com"],
+    "irs":             ["irs.gov"],
 }
 
 #some brand names hide inside normal words ("ups" in groups, "chase" in purchase),
 #so these must be their own word: ups-delivery.com yes, groups.google.com no
-WORD_ONLY_BRANDS = {"ups", "usps", "usaa", "chase"}
+WORD_ONLY_BRANDS = {"ups", "usps", "usaa", "chase", "dhl", "ebay", "irs"}
 
 #common link shorteners (NG-R011). They hide where the link really goes.
 URL_SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "cutt.ly", "rebrand.ly", "2shr.ink", "alias.live"}
@@ -542,7 +576,7 @@ URL_SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "
 LOOKALIKE_SWAPS = {"0": "o", "1": "l", "3": "e", "5": "s", "rn": "m", "vv": "w"}
 
 #short names scammers use in place of the full brand (Billy, Dec 21 2026: "AMZN")
-BRAND_ALIASES = {"amzn": "amazon", "nfcu": "navyfederal"}
+BRAND_ALIASES = {"amzn": "amazon", "nfcu": "navyfederal", "amex": "americanexpress"}
 
 MULTI_INDICATOR_THRESHOLD = 3     #NG-R015 fires at 3+ different rules (NIST multi-cue escalation)
 LOW_CONFIDENCE_THRESHOLD = 0.5    #FR-16: below this, the evidence is too weak to judge
