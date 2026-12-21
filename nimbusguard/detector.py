@@ -64,6 +64,7 @@ class Finding:
 #   text      -> regex patterns on the message body      (check_text)
 #   url       -> structure of a parsed URL               (check_url)
 #   header    -> the email From: line                    (check_sender)
+#                the email To:/Cc: lines                 (check_recipients)
 #   composite -> built from other findings               (check_composites)
 #   intel     -> a local threat-intel list, time-limited (check_threat_intel)
 #
@@ -442,6 +443,23 @@ BASELINE_RULES = {
             "mitre_id":    "T1566",
             "explanation": "This message claims there is suspicious financial activity, an unauthorized transaction or a restriction on your account. Scammers may impersonate financial institutions to obtain your credentials or financial information. Verify the alert through your bank's official app or a trusted phone number."
         },
+
+        # Mass-mailed message (header rule) -- Billy's design, Dec 21 2026:
+        #   fires on "undisclosed recipients", a missing To: line (sent BCC), or 10+ CC addresses
+        #   BCC itself is invisible to the receiver, so a hidden/missing To: line is how BCC shows up
+        #   LOW on its own -- normal newsletters do this too; it should rise when it pairs
+        #   with other scam signs (romance NG-R018, package NG-R019, links) -- pairing is the next step
+        # checked by check_recipients(), not by text patterns
+        "NG-R022": {
+            "description": "Mass-mailed message sent to a large or hidden recipient list",
+            "severity":    Severity.LOW,
+            "rule_type":   "header",
+            "status":      "experimental",
+            "patterns":    [],
+            "confidence":  0.0,                 # TODO: calibrate after testing
+            "mitre_id":    "T1566",
+            "explanation": "This message was sent to a large or hidden list of recipients (BCC, undisclosed recipients, or a long CC list). Scammers commonly blast the same message to many people at once."
+        },
 }
 
 # ---------------------------------------------------------------------------
@@ -617,6 +635,44 @@ def check_sender(from_header: str, rules: dict = None) -> list:
     return []
 
 
+LONG_CC_THRESHOLD = 10     #NG-R022 fires at 10+ CC addresses (team threads usually CC fewer)
+
+
+def check_recipients(text: str, rules: dict = None) -> list:
+    """
+    NG-R022: was this email blasted to a big or hidden list?
+    Fires on any of:
+      - To: says "undisclosed recipients"
+      - no To: line at all (the message was sent BCC)
+      - 10 or more addresses on the Cc: line
+
+    Only runs when the text looks like an email (it has a From: line),
+    so a plain SMS or pasted paragraph never trips it.
+
+    Args:
+        text: the raw message, headers included
+
+    Returns:
+        A list with one Finding if the message was mass-mailed, otherwise empty
+    """
+    rules = rules or BASELINE_RULES
+    if "NG-R022" not in rules or not re.search(r"^From:", text or "", re.MULTILINE | re.IGNORECASE):
+        return []
+
+    to_line = re.search(r"^To:[ \t]*(.*)$", text, re.MULTILINE | re.IGNORECASE)
+    cc_line = re.search(r"^Cc:[ \t]*(.*)$", text, re.MULTILINE | re.IGNORECASE)
+
+    if to_line and re.search(r"undisclosed[\s-]*recipients?", to_line.group(1), re.IGNORECASE):
+        return [_make_finding("NG-R022", "To: " + to_line.group(1).strip(), rules)]
+    if not to_line or not to_line.group(1).strip():
+        return [_make_finding("NG-R022", "no To: line (sent BCC)", rules)]
+    if cc_line:
+        cc_count = len(re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", cc_line.group(1)))
+        if cc_count >= LONG_CC_THRESHOLD:
+            return [_make_finding("NG-R022", f"{cc_count} addresses on Cc:", rules)]
+    return []
+
+
 def check_threat_intel(domain: str, blocklist: set = None, rules: dict = None) -> list:
     """
     NG-R013 (proposed): look up a domain in a LOCAL blocklist.
@@ -753,6 +809,7 @@ def detect(text: str = "", from_header: str = None, subject: str = None, rules: 
         from_header = header.group(1) if header else None
     if from_header:
         findings.extend(check_sender(from_header, rules))
+    findings.extend(check_recipients(text, rules))
 
     findings.extend(check_composites(text, findings, rules))
     return findings
