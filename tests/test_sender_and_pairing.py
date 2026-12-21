@@ -41,7 +41,7 @@ def test_mass_mail_plus_link_pairs():
 
 
 def test_mass_mail_plus_package_lure_pairs():
-    text = "From: a@b.com\n\nYour package has an incorrect delivery address."
+    text = "From: a@b.com\nDate: Mon, 21 Dec 2026\nSubject: Delivery\n\nYour package has an incorrect delivery address."
     assert {"NG-R019", "NG-R022", "NG-R023"} <= ids(text)
 
 
@@ -51,7 +51,7 @@ def test_mass_mail_alone_does_not_pair():
 
 
 def test_pairing_is_medium():
-    f = [x for x in detector.detect("From: a@b.com\n\nhttps://x.example") if x.rule_id == "NG-R023"]
+    f = [x for x in detector.detect("From: a@b.com\nDate: Mon, 21 Dec 2026\nSubject: Deal\n\nhttps://x.example") if x.rule_id == "NG-R023"]
     assert f and f[0].severity == Severity.MEDIUM
 
 
@@ -62,3 +62,8 @@ def test_sender_lookalike_is_high():
 
 def test_real_amazon_order_email_quiet():
     assert not detector.check_sender('"Amazon.com" <auto-confirm@amazon.com>')
+
+
+def test_quoted_from_in_body_does_not_count_as_headers():
+    body = "Thanks for the update.\n\n> From: someone@list.org\n> wrote: see https://x.example"
+    assert "NG-R022" not in ids(body)

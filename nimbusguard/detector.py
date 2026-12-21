@@ -519,7 +519,8 @@ OFFICIAL_DOMAINS = {
     "microsoft": ["microsoft.com", "live.com", "outlook.com", "office.com"],
     "apple":     ["apple.com", "icloud.com"],
     "amazon":    ["amazon.com", "amzn.com", "amzn.to"],
-    "google":    ["google.com", "gmail.com"],
+    "google":    ["google.com", "gmail.com", "googlegroups.com", "googlecode.com",
+                  "google-analytics.com", "googleusercontent.com"],   #tuning set: real Google domains were being flagged
     "netflix":   ["netflix.com"],
     "usps":      ["usps.com"],          #Billy, Dec 21 2026: delivery brands scammers fake most
     "ups":       ["ups.com"],
@@ -733,11 +734,22 @@ def check_recipients(text: str, rules: dict = None) -> list:
         A list with one Finding if the message was mass-mailed, otherwise empty
     """
     rules = rules or BASELINE_RULES
-    if "NG-R022" not in rules or not re.search(r"^From:", text or "", re.MULTILINE | re.IGNORECASE):
+    if "NG-R022" not in rules:
+        return []
+    #only look at a real header block at the TOP of the message (up to the first blank line).
+    #A "From:" inside a quoted or forwarded reply in the body is not this email's header.
+    #Tuning set: body-only emails with quoted "From:" lines were firing as "no To: line".
+    #Subject alone doesn't prove a header block (detect() adds it), so a real header is required too.
+    header_block = re.split(r"\r?\n[ \t]*\r?\n", (text or "").lstrip(), maxsplit=1)[0]
+    if text and text.lstrip().lower().startswith("subject:"):
+        header_block = text.lstrip()   #detect() puts the Subject first; headers may follow it
+        header_block = re.split(r"\r?\n[ \t]*\r?\n", header_block, maxsplit=1)[0]
+    header_names = {m.lower() for m in re.findall(r"^([A-Za-z-]+):", header_block, re.MULTILINE)}
+    if "from" not in header_names or len(header_names & {"to", "cc", "date", "received", "message-id", "reply-to"}) == 0:
         return []
 
-    to_line = re.search(r"^To:[ \t]*(.*)$", text, re.MULTILINE | re.IGNORECASE)
-    cc_line = re.search(r"^Cc:[ \t]*(.*)$", text, re.MULTILINE | re.IGNORECASE)
+    to_line = re.search(r"^To:[ \t]*(.*)$", header_block, re.MULTILINE | re.IGNORECASE)
+    cc_line = re.search(r"^Cc:[ \t]*(.*)$", header_block, re.MULTILINE | re.IGNORECASE)
 
     if to_line and re.search(r"undisclosed[\s-]*recipients?", to_line.group(1), re.IGNORECASE):
         return [_make_finding("NG-R022", "To: " + to_line.group(1).strip(), rules)]

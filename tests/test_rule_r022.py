@@ -18,7 +18,7 @@ def test_undisclosed_recipients_fires():
 
 
 def test_missing_to_line_fires():
-    assert r022("From: Shop <a@shop.com>\nSubject: hi\n\nbody")
+    assert r022("From: Shop <a@shop.com>\nDate: Mon, 21 Dec 2026\nSubject: hi\n\nbody")
 
 
 def test_ten_cc_fires():
@@ -38,9 +38,14 @@ def test_sms_without_headers_stays_quiet():
 
 
 def test_severity_is_low():
-    assert r022("From: a@b.com\nSubject: hi\n\nbody")[0].severity == Severity.LOW
+    assert r022("From: a@b.com\nDate: Mon, 21 Dec 2026\nSubject: hi\n\nbody")[0].severity == Severity.LOW
 
 
 def test_detect_includes_r022():
     ids = {f.rule_id for f in detector.detect("From: a@b.com\nTo: Undisclosed Recipients\n\nhello")}
     assert "NG-R022" in ids
+
+
+def test_body_that_starts_with_from_line_is_not_headers():
+    # tuning set: alert bodies begin "From: Office of Emergency Services" with no real headers
+    assert not r022("Subject: Alert\nFrom: Office of Emergency Services\n\nThis is a system test.")
