@@ -520,7 +520,13 @@ BASELINE_RULES = {
                             r"\b(?:exceeded|over)\s+(?:its|your|the)\s+(?:storage|mailbox|quota)\s*(?:limit|quota|size)?\b",
                             r"\b(?:your\s+)?e-?mail\s+will\s+be\s+(?:blocked|suspended|deactivated|closed)\b",
                             r"\bmessages?\s+(?:couldn['’]?t|could\s+not|were\s+not)\s+be\s+delivered\s+due\s+to\b",
-                            r"\bmessages?\s+(?:will\s+be\s+|are\s+)?(?:placed\s+)?on\s+hold\b.{0,60}\b(?:validate|verify|upgrade)\b",],
+                            r"\bmessages?\s+(?:will\s+be\s+|are\s+)?(?:placed\s+)?on\s+hold\b.{0,60}\b(?:validate|verify|upgrade)\b",
+                            # 4th missed batch (Dec 21 2026)
+                            r"\bconfirm\s+(?:your\s+)?ownership\b",
+                            r"\bde-?activation\s+(?:request|notice)\b",
+                            r"\bundeliv(?:ered|erable|ared)\s+(?:e-?)?(?:mails?|messages)\b",
+                            r"\bverify\s+(?:your\s+)?mailbox\b",
+                            r"\b(?:release|approve)\s+(?:your\s+)?(?:pending|undeliver\w*|held)\s+(?:e-?)?(?:mails?|messages)\b",],
             "confidence":  0.0,                 # TODO: calibrate after testing
             "mitre_id":    "T1598.003",
             "explanation": "This message tries to get your email password, for example by claiming it expired or your mailbox will be closed. Real email providers do not ask you to log in through a link to keep your mailbox."

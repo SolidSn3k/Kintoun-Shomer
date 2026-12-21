@@ -59,3 +59,13 @@ def test_fake_brand_in_sender_name(sender):
 ])
 def test_real_or_unrelated_senders_quiet(sender):
     assert not detector.check_sender(sender)
+
+
+@pytest.mark.parametrize("text", [
+    "To continue using your address confirm your ownership",
+    "Your Mail De-activation Notice",
+    "You have {16} undelivared messages clustered on your cloud",
+    "Verify Mailbox Here",
+])
+def test_r026_fourth_batch(text):
+    assert "NG-R026" in fired(text)
