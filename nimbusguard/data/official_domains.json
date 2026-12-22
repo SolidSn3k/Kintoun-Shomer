@@ -1,0 +1,359 @@
+{
+  "brands": {
+    "Adobe": {
+      "domains": [
+        "adobe.com",
+        "business.adobe.com"
+      ],
+      "emails_naming_it": 15,
+      "keywords": [
+        "adobe"
+      ],
+      "pending": [],
+      "rejected": []
+    },
+    "Amazon": {
+      "domains": [
+        "amazon.co.jp",
+        "amazon.co.uk",
+        "amazon.com",
+        "amazon.com.au",
+        "amazon.com.br",
+        "amazon.com.mx",
+        "amazon.com.tr",
+        "amazon.de",
+        "amazon.es",
+        "amazon.in",
+        "amazon.it",
+        "amazon.nl",
+        "amazon.sa"
+      ],
+      "emails_naming_it": 10,
+      "keywords": [
+        "amazon"
+      ],
+      "pending": [],
+      "rejected": []
+    },
+    "American Express": {
+      "domains": [
+        "americanexpress.ae",
+        "americanexpress.ch",
+        "americanexpress.com",
+        "americanexpress.com.bh",
+        "americanexpress.com.qa",
+        "americanexpress.com.tr"
+      ],
+      "emails_naming_it": 30,
+      "keywords": [
+        "american express",
+        "amex"
+      ],
+      "pending": [],
+      "rejected": []
+    },
+    "Apple": {
+      "domains": [
+        "apple.com",
+        "apple.com.cn",
+        "mac.com"
+      ],
+      "emails_naming_it": 37,
+      "keywords": [
+        "apple",
+        "icloud",
+        "itunes",
+        "apple id"
+      ],
+      "pending": [],
+      "rejected": []
+    },
+    "Bank of America": {
+      "domains": [
+        "bankofamerica.com",
+        "bofaml.com",
+        "private.bankofamerica.com",
+        "privatebank.bankofamerica.com"
+      ],
+      "emails_naming_it": 6,
+      "keywords": [
+        "bank of america",
+        "bankofamerica"
+      ],
+      "pending": [],
+      "rejected": []
+    },
+    "Capital One": {
+      "domains": [
+        "capitalone.com",
+        "capitalonebank.com"
+      ],
+      "emails_naming_it": 6,
+      "keywords": [
+        "capital one"
+      ],
+      "pending": [],
+      "rejected": []
+    },
+    "DHL": {
+      "domains": [
+        "dhl.com",
+        "dhl.com.mx",
+        "dhl.com.tr",
+        "dhl.es",
+        "dhl.it",
+        "dhlparcel.nl",
+        "dhlparcel.pl",
+        "dhlproductosyservicios.com",
+        "ecommerceportal.dhl.com",
+        "express.dhl.ru",
+        "mydhl.express.dhl",
+        "parcel.dhl.co.uk",
+        "send.dhlparcel.co.uk"
+      ],
+      "emails_naming_it": 24,
+      "keywords": [
+        "dhl"
+      ],
+      "pending": [],
+      "rejected": []
+    },
+    "DocuSign": {
+      "domains": [
+        "docusign.com"
+      ],
+      "emails_naming_it": 5,
+      "keywords": [
+        "docusign"
+      ],
+      "pending": [],
+      "rejected": []
+    },
+    "Dropbox": {
+      "domains": [
+        "dropbox.com"
+      ],
+      "emails_naming_it": 9,
+      "keywords": [
+        "dropbox"
+      ],
+      "pending": [],
+      "rejected": []
+    },
+    "Facebook": {
+      "domains": [
+        "facebook.com",
+        "m.facebook.com"
+      ],
+      "emails_naming_it": 8,
+      "keywords": [
+        "facebook"
+      ],
+      "pending": [],
+      "rejected": [
+        "facebookwkhpilnemxj7asaniu7vnjjbiltxjqhye3mhbshg7kx5tfyd.onion"
+      ]
+    },
+    "FedEx": {
+      "domains": [
+        "fedex.com"
+      ],
+      "emails_naming_it": 11,
+      "keywords": [
+        "fedex"
+      ],
+      "pending": [],
+      "rejected": []
+    },
+    "Google": {
+      "domains": [
+        "about.google",
+        "google.com"
+      ],
+      "emails_naming_it": 17,
+      "keywords": [
+        "google",
+        "gmail"
+      ],
+      "pending": [],
+      "rejected": []
+    },
+    "HSBC": {
+      "domains": [
+        "hsbc.ca",
+        "hsbc.co.uk",
+        "hsbc.com",
+        "hsbc.com.ar",
+        "hsbc.com.br",
+        "hsbc.com.hk",
+        "hsbc.com.mx",
+        "hsbc.com.tr",
+        "hsbc.fr"
+      ],
+      "emails_naming_it": 11,
+      "keywords": [
+        "hsbc"
+      ],
+      "pending": [],
+      "rejected": []
+    },
+    "JPMorgan Chase": {
+      "domains": [
+        "chase.com",
+        "homelendingadvisor.chase.com",
+        "jpmorgan.com",
+        "jpmorganchase.com"
+      ],
+      "emails_naming_it": 10,
+      "keywords": [
+        "chase bank",
+        "jpmorgan",
+        "chase online"
+      ],
+      "pending": [],
+      "rejected": []
+    },
+    "LinkedIn": {
+      "domains": [
+        "linkedin.com"
+      ],
+      "emails_naming_it": 7,
+      "keywords": [
+        "linkedin"
+      ],
+      "pending": [],
+      "rejected": []
+    },
+    "Microsoft": {
+      "domains": [
+        "microsoft.com",
+        "microsoft.cz"
+      ],
+      "emails_naming_it": 86,
+      "keywords": [
+        "microsoft",
+        "outlook",
+        "office 365",
+        "office365",
+        "hotmail",
+        "onedrive",
+        "sharepoint"
+      ],
+      "pending": [],
+      "rejected": []
+    },
+    "Navy Federal Credit Union": {
+      "domains": [
+        "navyfederal.org"
+      ],
+      "emails_naming_it": 15,
+      "keywords": [
+        "navy federal"
+      ],
+      "pending": [],
+      "rejected": []
+    },
+    "Netflix": {
+      "domains": [
+        "netflix.com"
+      ],
+      "emails_naming_it": 21,
+      "keywords": [
+        "netflix"
+      ],
+      "pending": [],
+      "rejected": []
+    },
+    "PayPal": {
+      "domains": [
+        "paypal.com"
+      ],
+      "emails_naming_it": 57,
+      "keywords": [
+        "paypal"
+      ],
+      "pending": [],
+      "rejected": []
+    },
+    "UPS": {
+      "domains": [
+        "ups.com"
+      ],
+      "emails_naming_it": 5,
+      "keywords": [
+        "ups",
+        "united parcel"
+      ],
+      "pending": [],
+      "rejected": []
+    },
+    "USAA": {
+      "domains": [
+        "usaa.com"
+      ],
+      "emails_naming_it": 79,
+      "keywords": [
+        "usaa"
+      ],
+      "pending": [],
+      "rejected": [
+        "uni-saarland.de"
+      ]
+    },
+    "Wells Fargo": {
+      "domains": [
+        "homeloans.wellsfargo.com",
+        "wellsfargo.com"
+      ],
+      "emails_naming_it": 19,
+      "keywords": [
+        "wells fargo"
+      ],
+      "pending": [],
+      "rejected": []
+    },
+    "WhatsApp": {
+      "domains": [
+        "whatsapp.com"
+      ],
+      "emails_naming_it": 6,
+      "keywords": [
+        "whatsapp"
+      ],
+      "pending": [],
+      "rejected": []
+    },
+    "Yahoo": {
+      "domains": [
+        "yahoo.com"
+      ],
+      "emails_naming_it": 5,
+      "keywords": [
+        "yahoo"
+      ],
+      "pending": [],
+      "rejected": []
+    },
+    "eBay": {
+      "domains": [
+        "ebay.co.uk",
+        "ebay.com",
+        "ebay.com.au",
+        "ebay.de",
+        "ebay.es",
+        "ebay.fr",
+        "ebay.it",
+        "ebayinc.com"
+      ],
+      "emails_naming_it": 4,
+      "keywords": [
+        "ebay"
+      ],
+      "pending": [],
+      "rejected": []
+    }
+  },
+  "built_from": "Sample emails/splits/Nazario_5_tune.csv",
+  "source": "Wikidata, property P856 (official website)",
+  "updated": "2026-12-22"
+}
