@@ -22,7 +22,7 @@ from pathlib import Path   ##handles file paths safely on Windows and Linux
 from urllib.parse import urlparse   ##splits URLs into parts WITHOUT connecting to them (FR-19)
 
 from .input_parser import parse_url, clean_text   ##reuse the parser so URLs are broken down the same way everywhere
-
+from .ml_model import phishing_probability ##ML score (Task B); None if models are missing
 DATA_DIR = Path(__file__).parent / "data"
 
 def load_list(name):
@@ -589,6 +589,17 @@ BASELINE_RULES = {
             "mitre_id":    "T1656",
             "explanation": "The sender's name shows a different website than the real sending address, and the message pressures you or asks for your login. That combination is typical of phishing."
         },
+        #ML finding -- Billy's Task A decision, Dec 22 2026: soft-voting score at or above ML_CUTOFF
+        "NG-ML01": {
+            "description": "Language matches known phishing emails (ML model)",
+            "severity":    Severity.MEDIUM,
+            "rule_type":   "ml",
+            "status":      "experimental",
+            "patterns":    [],
+            "confidence":  0.0,                 # TODO: calibrate after testing
+            "mitre_id":    "T1566",
+            "explanation": "The wording of this message closely matches phishing emails the model was trained on."
+        },
 
         # Mass-mailed message (header rule) -- Billy's design, Dec 21 2026:
         #   fires on "undisclosed recipients", a missing To: line (sent BCC), or 10+ CC addresses
@@ -665,6 +676,7 @@ BRAND_ALIASES = {"amzn": "amazon", "nfcu": "navyfederal", "amex": "americanexpre
 
 MULTI_INDICATOR_THRESHOLD = 3     #NG-R015 fires at 3+ different rules (NIST multi-cue escalation)
 LOW_CONFIDENCE_THRESHOLD = 0.5    #FR-16: below this, the evidence is too weak to judge
+ML_CUTOFF = 0.90    #NG-ML01 fires at or above this (Entry 8, Task A) -- verify on tuning set
 
 #NG-R017 free hosting domains are loaded at the top of this file from data/free_hosting_domains.txt
 
@@ -1126,6 +1138,15 @@ def load_definitions(path: str = None) -> dict:
 # ---------------------------------------------------------------------------
 # MAIN ENTRY POINT
 # ---------------------------------------------------------------------------
+def check_ml(text: str, rules: dict = None) -> list:
+    """NG-ML01: add one finding when the ML phishing score is at or above ML_CUTOFF."""
+    rules = rules or BASELINE_RULES
+    if "NG-ML01" not in rules:
+        return []
+    score = phishing_probability(text)
+    if score is None or score < ML_CUTOFF:   #None = models missing, rules only
+        return []
+    return [_make_finding("NG-ML01", f"ML score {score:.2f}", rules)]
 
 def detect(text: str = "", from_header: str = None, subject: str = None, rules: dict = None, blocklist: set = None) -> list:
     """
@@ -1160,6 +1181,6 @@ def detect(text: str = "", from_header: str = None, subject: str = None, rules: 
         findings.extend(check_admin_sender(from_header, text, rules))
         findings.extend(check_name_domain(from_header, rules))
     findings.extend(check_recipients(text, rules))
-
+    findings.extend(check_ml(text, rules))
     findings.extend(check_composites(text, findings, rules))
     return findings

@@ -1,0 +1,65 @@
+"""
+ml_model.py -- uses the trained ML models (Task B, Entry 8)
+Author: Billy Orellana
+
+What this file does:
+  - Opens the two trained models that train_model.py saved in models/
+    (logreg.joblib and forest.joblib), only once, the first time they're needed.
+  - phishing_probability(text) asks BOTH models how likely the email is phishing,
+    averages the two answers (soft voting), and returns that number (0.0 to 1.0).
+  - If the model files are missing, it returns None. The tool must still work
+    without ML (rules only).
+
+Decision (Entry 8, Task A): ML joins the verdict as a finding. The detector will add
+NG-ML01 (MEDIUM) when this probability is at or above the cut-off (planned 0.90).
+"""
+
+# ---------------------------------------------------------------------------
+# IMPORTS
+# Hint: you need Path (from pathlib) and joblib.
+# ---------------------------------------------------------------------------
+from pathlib import Path
+import joblib
+from train_model import scrub
+MODELS_DIR = Path(__file__).resolve().parent.parent / "models"
+
+LOGREG_PATH = MODELS_DIR / "logreg.joblib"
+FOREST_PATH = MODELS_DIR / "forest.joblib"
+
+
+_models = None
+  
+def _load_models():
+  global _models
+  if _models is None:
+    if not (LOGREG_PATH.exists() and FOREST_PATH.exists()):
+      return None
+    _models = (joblib.load(LOGREG_PATH), joblib.load(FOREST_PATH))
+  return _models
+
+# ---------------------------------------------------------------------------
+# LOAD THE MODELS ONCE
+# Hint: keep the loaded models in a module-level variable that starts as None.
+#       Load them the first time phishing_probability() runs, not on import.
+#       If a model file doesn't exist, don't crash -- remember that ML is unavailable.
+# ---------------------------------------------------------------------------
+
+
+
+
+# ---------------------------------------------------------------------------
+# PHISHING PROBABILITY
+# def phishing_probability(text: str) -> float | None:
+# Hint: each model is a pipeline, so it takes raw text: model.predict_proba([text])[0][1]
+#       Average the two models' answers. Return None if the models aren't available.
+# Think about: train_model.py scrubs dataset fingerprints (scrub) before training.
+#       Should the same cleanup happen here so new emails look like the training data?
+# ---------------------------------------------------------------------------
+
+def phishing_probability(text):
+  models = _load_models()
+  if models is None:
+    return None
+  clean = scrub(text)
+  scores = [m.predict_proba([clean])[0][1] for m in models]
+  return sum(scores) / len(scores)
