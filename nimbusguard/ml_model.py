@@ -6,12 +6,12 @@ What this file does:
   - Opens the two trained models that train_model.py saved in models/
     (logreg.joblib and forest.joblib), only once, the first time they're needed.
   - phishing_probability(text) asks BOTH models how likely the email is phishing,
-    averages the two answers (soft voting), and returns that number (0.0 to 1.0).
+    combines the two answers (weighted soft voting: 70% logistic regression, 30% random forest), and returns that number (0.0 to 1.0).
   - If the model files are missing, it returns None. The tool must still work
     without ML (rules only).
 
 Decision (Entry 8, Task A): ML joins the verdict as a finding. The detector will add
-NG-ML01 (MEDIUM) when this probability is at or above the cut-off (planned 0.90).
+NG-ML01 (MEDIUM) when this probability is at or above the cut-off (0.80, chosen with check_cutoff.py on Dec 22).
 """
 
 # ---------------------------------------------------------------------------
@@ -25,6 +25,7 @@ MODELS_DIR = Path(__file__).resolve().parent.parent / "models"
 
 LOGREG_PATH = MODELS_DIR / "logreg.joblib"
 FOREST_PATH = MODELS_DIR / "forest.joblib"
+LR_WEIGHT = 0.7   #logistic regression gets 70% of the vote, random forest 30% (check_cutoff.py, Dec 22)
 
 
 _models = None
@@ -61,5 +62,5 @@ def phishing_probability(text):
   if models is None:
     return None
   clean = scrub(text)
-  scores = [m.predict_proba([clean])[0][1] for m in models]
-  return sum(scores) / len(scores)
+  lr, rf = (m.predict_proba([clean])[0][1] for m in models)
+  return LR_WEIGHT * lr + (1 - LR_WEIGHT) * rf

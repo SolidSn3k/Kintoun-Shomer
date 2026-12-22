@@ -589,7 +589,7 @@ BASELINE_RULES = {
             "mitre_id":    "T1656",
             "explanation": "The sender's name shows a different website than the real sending address, and the message pressures you or asks for your login. That combination is typical of phishing."
         },
-        #ML finding -- Billy's Task A decision, Dec 22 2026: soft-voting score at or above ML_CUTOFF
+        #ML finding -- Billy's Task A decision, Dec 22 2026: weighted vote (70% LR / 30% RF) at or above ML_CUTOFF
         "NG-ML01": {
             "description": "Language matches known phishing emails (ML model)",
             "severity":    Severity.MEDIUM,
@@ -676,7 +676,7 @@ BRAND_ALIASES = {"amzn": "amazon", "nfcu": "navyfederal", "amex": "americanexpre
 
 MULTI_INDICATOR_THRESHOLD = 3     #NG-R015 fires at 3+ different rules (NIST multi-cue escalation)
 LOW_CONFIDENCE_THRESHOLD = 0.5    #FR-16: below this, the evidence is too weak to judge
-ML_CUTOFF = 0.90    #NG-ML01 fires at or above this (Entry 8, Task A) -- verify on tuning set
+ML_CUTOFF = 0.80    #NG-ML01 fires at or above this -- check_cutoff.py (Dec 22): 70/30 vote, 74% caught, 0 false alarms on tuning set
 
 #NG-R017 free hosting domains are loaded at the top of this file from data/free_hosting_domains.txt
 
