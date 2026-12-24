@@ -35,6 +35,9 @@ def load_list(name):
     )
 
 FREE_HOSTING_DOMAINS = load_list("free_hosting_domains.txt")
+#NG-R013 local threat list, refreshed by `python -m nimbusguard.threat_feed` (OpenPhish + URLhaus host names).
+#Missing file = empty list, so the tool still works before the first download.
+KNOWN_BAD_DOMAINS = load_list("known_bad_domains.txt") if (DATA_DIR / "known_bad_domains.txt").exists() else frozenset()
 # ---------------------------------------------------------------------------
 # SEVERITY LEVELS
 # Four levels map to my research: supporting, high-value, very high-value
@@ -1011,11 +1014,15 @@ def check_name_domain(from_header: str, rules: dict = None) -> list:
 
 def check_threat_intel(domain: str, blocklist: set = None, rules: dict = None) -> list:
     """
-    NG-R013 (proposed): look up a domain in a LOCAL blocklist.
+    NG-R013: look up a domain in a LOCAL blocklist (data/known_bad_domains.txt by default).
     Never queries an online service, so it stays within FR-19.
-    The blocklist would come from load_definitions() once a data source is chosen.
+    A subdomain of a listed host matches too (login.bad.example is caught by bad.example).
     """
-    if blocklist and domain.lower() in blocklist:
+    blocklist = KNOWN_BAD_DOMAINS if blocklist is None else blocklist
+    d = domain.lower().removeprefix("www.")
+    labels = d.split(".")
+    parents = {".".join(labels[i:]) for i in range(len(labels) - 1)}   #bad.example, login.bad.example, ...
+    if d and parents & set(blocklist):
         return [_make_finding("NG-R013", domain, rules)]
     return []
 

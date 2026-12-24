@@ -11,8 +11,10 @@ $("msg").addEventListener("input", () => {
 $("file").addEventListener("change", () => {
   const f = $("file").files[0];
   if (!f) return;
-  if (!/\.(txt|eml)$/i.test(f.name)) return showError("Only .txt and .eml files can be opened here.");
+  $("error").hidden = true;
+  if (!/\.(txt|eml|pdf)$/i.test(f.name)) return showError("Only .txt, .eml and .pdf files can be checked.");
   if (f.size > 5 * 1024 * 1024) return showError("That file is larger than 5 MB.");
+  if (/\.pdf$/i.test(f.name)) return checkPdf(f);   // PDFs are read on the server (in memory, never saved)
   const reader = new FileReader();             // read in the browser; the file itself is never uploaded
   reader.onload = () => {
     $("msg").value = String(reader.result).slice(0, MAX);
@@ -43,6 +45,27 @@ $("check").addEventListener("click", async () => {
     $("check").disabled = false;
   }
 });
+
+async function checkPdf(f) {
+  $("result").hidden = true;
+  $("msg").value = "";
+  $("msg").dispatchEvent(new Event("input"));
+  const form = new FormData();
+  form.append("file", f);
+  $("check").disabled = true;
+  try {
+    const r = await fetch("/analyze-file", { method: "POST", body: form });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) return showError(body.error || `The check failed (${r.status}).`);
+    showResult(body);
+    if (body.truncated) showError("The PDF was longer than 10,000 characters, so only the start was checked.");
+  } catch {
+    showError("Could not reach the checker. Is app.py running?");
+  } finally {
+    $("check").disabled = false;
+    $("file").value = "";
+  }
+}
 
 function showResult(res) {
   $("tier").textContent = res.tier;
