@@ -38,6 +38,8 @@ FREE_HOSTING_DOMAINS = load_list("free_hosting_domains.txt")
 #NG-R013 local threat list, refreshed by `python -m nimbusguard.threat_feed` (OpenPhish + URLhaus host names).
 #Missing file = empty list, so the tool still works before the first download.
 KNOWN_BAD_DOMAINS = load_list("known_bad_domains.txt") if (DATA_DIR / "known_bad_domains.txt").exists() else frozenset()
+#Tranco top sites (python -m nimbusguard.top_sites): NG-R005 skips its brand-word check for these. Missing = empty.
+TOP_SITES = load_list("top_sites.txt") if (DATA_DIR / "top_sites.txt").exists() else frozenset()
 # ---------------------------------------------------------------------------
 # SEVERITY LEVELS
 # Four levels map to my research: supporting, high-value, very high-value
@@ -756,6 +758,14 @@ def _is_official(domain: str, brand: str) -> bool:
     return any(domain == d or domain.endswith("." + d) for d in OFFICIAL_DOMAINS.get(brand, []))
 
 
+def _is_top_site(domain: str) -> bool:
+    """True if the domain or a parent of it is a Tranco top site (shared platforms are never on that list)."""
+    if _on_free_host(domain):
+        return False
+    labels = domain.lower().removeprefix("www.").split(".")
+    return any(".".join(labels[i:]) in TOP_SITES for i in range(len(labels) - 1))
+
+
 def _on_free_host(domain: str) -> bool:
     """True if the domain IS a free hosting domain or a subdomain of one
     (evil.github.io matches github.io). A plain endswith() would wrongly match
@@ -790,7 +800,7 @@ def check_url(parsed_url: dict, rules: dict = None) -> list:
 
     #NG-R005: lookalike domain -- mentions a brand (even disguised) but isn't the brand's real domain
     brand = _brand_in(domain)
-    if brand and not _is_official(domain, brand):
+    if brand and not _is_official(domain, brand) and not _is_top_site(domain):
         findings.append(_make_finding("NG-R005", domain, rules))
     elif "xn--" in domain:
         #punycode lets attackers use letters from other alphabets that look identical to English ones
