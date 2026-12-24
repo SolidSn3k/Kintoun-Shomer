@@ -1,0 +1,75 @@
+// Kintoun-Shomer front end -- sends the message to POST /analyze and shows the verdict.
+// SECURITY: the email text is attacker-controlled, so everything is shown with textContent,
+// never innerHTML -- a <script> hidden in an email shows up as plain text and never runs (no XSS).
+const $ = (id) => document.getElementById(id);
+const MAX = 10000;
+
+$("msg").addEventListener("input", () => {
+  $("count").textContent = `${$("msg").value.length.toLocaleString()} / 10,000`;
+});
+
+$("file").addEventListener("change", () => {
+  const f = $("file").files[0];
+  if (!f) return;
+  if (!/\.(txt|eml)$/i.test(f.name)) return showError("Only .txt and .eml files can be opened here.");
+  if (f.size > 5 * 1024 * 1024) return showError("That file is larger than 5 MB.");
+  const reader = new FileReader();             // read in the browser; the file itself is never uploaded
+  reader.onload = () => {
+    $("msg").value = String(reader.result).slice(0, MAX);
+    $("msg").dispatchEvent(new Event("input"));
+    if (String(reader.result).length > MAX) showError("The file was longer than 10,000 characters, so only the start was loaded.");
+  };
+  reader.readAsText(f);
+});
+
+$("check").addEventListener("click", async () => {
+  const text = $("msg").value;
+  $("error").hidden = true;
+  $("result").hidden = true;
+  if (!text.trim()) return showError("Paste a message or open a file first.");
+  $("check").disabled = true;
+  try {
+    const r = await fetch("/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) return showError(body.error || `The check failed (${r.status}).`);
+    showResult(body);
+  } catch {
+    showError("Could not reach the checker. Is app.py running?");
+  } finally {
+    $("check").disabled = false;
+  }
+});
+
+function showResult(res) {
+  $("tier").textContent = res.tier;
+  $("tier").className = "tier " + String(res.tier).split(" ")[0];
+  $("score").textContent = `Risk score: ${res.score}`;
+  $("message").textContent = res.message || "";
+  const list = $("findings");
+  list.replaceChildren();
+  for (const f of res.findings) {
+    const li = document.createElement("li");
+    li.className = f.severity;
+    const rule = document.createElement("div");
+    rule.className = "rule";
+    rule.textContent = `${f.severity.toUpperCase()} · ${f.description}`;
+    const why = document.createElement("p");
+    why.className = "why";
+    why.textContent = f.explanation;
+    const matched = document.createElement("div");
+    matched.className = "matched";
+    matched.textContent = `Matched: "${f.matched_text}"  (${f.rule_id})`;
+    li.append(rule, why, matched);
+    list.append(li);
+  }
+  $("result").hidden = false;
+}
+
+function showError(msg) {
+  $("error").textContent = msg;
+  $("error").hidden = false;
+}
