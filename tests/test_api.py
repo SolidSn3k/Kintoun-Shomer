@@ -35,3 +35,11 @@ def test_oversized_request_is_rejected():
 
 def test_get_is_not_allowed():
     assert client().get("/analyze").status_code == 405   # POST only
+
+
+def test_home_page_loads_with_security_headers():
+    r = client().get("/")
+    assert r.status_code == 200
+    assert b"Kintoun-Shomer" in r.data
+    assert r.headers["Content-Security-Policy"] == "default-src 'self'"
+    assert r.headers["X-Frame-Options"] == "DENY"

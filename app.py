@@ -20,6 +20,21 @@ app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 100_000  # ~100 KB; bigger requests get 413 before our code runs
 
 
+@app.after_request
+def security_headers(resp):
+    # browser-side protections for the web page
+    resp.headers["Content-Security-Policy"] = "default-src 'self'"   # only our own files; no outside or inline scripts
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["X-Frame-Options"] = "DENY"                          # can't be framed by another site (clickjacking)
+    resp.headers["Referrer-Policy"] = "no-referrer"
+    return resp
+
+
+@app.get("/")
+def home():
+    return app.send_static_file("index.html")   # the web page in static/
+
+
 @app.post("/analyze")
 def analyze():
     data = request.get_json(silent=True)  # None if the body isn't valid JSON
