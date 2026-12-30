@@ -25,3 +25,22 @@ def test_missing_models_returns_none(tmp_path, monkeypatch):
     monkeypatch.setattr(ml_model, "LOGREG_PATH", tmp_path / "nope.joblib")
     monkeypatch.setattr(ml_model, "_models", None)
     assert ml_model.phishing_probability("anything") is None
+
+
+def test_missing_models_are_reported_not_hidden(tmp_path, monkeypatch, capsys):
+    """FR-24: with no models, a clean result must say that machine learning is off."""
+    from app import app
+    from main import analyze
+    monkeypatch.setattr(ml_model, "LOGREG_PATH", tmp_path / "nope.joblib")
+    monkeypatch.setattr(ml_model, "_models", None)
+    body = app.test_client().post("/analyze", json={"text": "Lunch is at noon."}).get_json()
+    assert body["tier"] == "NO WARNING SIGNS"
+    assert "Machine learning is off" in body["notice"]
+    analyze("Lunch is at noon.")
+    out = capsys.readouterr().out
+    assert "limited check" in out and "Machine learning is off" in out
+
+
+def test_no_notice_when_models_are_loaded(monkeypatch):
+    monkeypatch.setattr(ml_model, "_models", ("logreg", "forest"))
+    assert ml_model.status_notice() is None

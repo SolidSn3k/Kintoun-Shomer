@@ -57,6 +57,16 @@ def _load_models():
 #       Should the same cleanup happen here so new emails look like the training data?
 # ---------------------------------------------------------------------------
 
+# FR-24: a missing part is a tool problem, not a sign that the message is safe, so the user is told.
+ML_OFF_NOTICE = ("Machine learning is off because the trained models are missing. Only the rules were used, "
+                 "so a phishing message could be missed.")
+
+
+def status_notice():
+  """Return ML_OFF_NOTICE when the trained models are missing, otherwise None."""
+  return ML_OFF_NOTICE if _load_models() is None else None
+
+
 def phishing_probability(text):
   models = _load_models()
   if models is None:

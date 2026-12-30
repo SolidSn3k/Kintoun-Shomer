@@ -22,6 +22,7 @@ from pypdf import PdfReader
 from nimbusguard.detector import detect, verified_senders
 from nimbusguard.eml_reader import eml_text
 from nimbusguard.input_parser import MAX_FILE_SIZE_BYTES, MAX_TEXT_LENGTH, validate_input
+from nimbusguard.ml_model import status_notice
 from nimbusguard.scorer import score_findings
 
 app = Flask(__name__)
@@ -73,6 +74,7 @@ def verdict(text: str) -> dict:
         tier=result["tier_status"],
         score=result["total_score"],
         message=result.get("message"),
+        notice=status_notice(),        # FR-24: set when part of the tool is switched off, else null
         findings=[{
             "rule_id": f.rule_id,
             "severity": f.severity.value,

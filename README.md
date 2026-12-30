@@ -32,7 +32,7 @@ pip install -r requirements.txt
 
 Two pieces are kept out of Git and are made on your own machine:
 
-- **Trained models** (`models/`): `python train_model.py` trains them from the tuning split of the email dataset in `Sample emails/splits/`. Without them the tool still works, using the rules only.
+- **Trained models** (`models/`): `python train_model.py` trains them from the tuning split of the email dataset in `Sample emails/splits/`. Without them the tool still works, using the rules only, and says so with each result.
 - **Known phishing hosts**: `python -m nimbusguard.threat_feed` downloads the current list.
 
 ## Run It

@@ -68,10 +68,12 @@ async function checkFile(f) {
 }
 
 function showResult(res) {
-  $("tier").textContent = res.tier;
-  $("tier").className = "tier " + String(res.tier).split(" ")[0];
+  // FR-24: when part of the tool is off, say so and don't show a clean result in green
+  const clean = /^(NO WARNING SIGNS|VERY LOW)$/.test(res.tier);
+  $("tier").textContent = res.notice ? `${res.tier} (LIMITED CHECK)` : res.tier;
+  $("tier").className = "tier " + (res.notice && clean ? "MODERATE" : String(res.tier).split(" ")[0]);
   $("score").textContent = `Risk score: ${res.score}`;
-  $("message").textContent = res.message || "";
+  $("message").textContent = [res.notice, res.message].filter(Boolean).join(" ");
   const list = $("findings");
   list.replaceChildren();
   for (const f of res.findings) {
