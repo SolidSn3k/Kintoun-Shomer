@@ -8,17 +8,22 @@ POST /analyze-file with a .txt, .eml or .pdf file (form field "file") -> the sam
 Security by design:
 - JSON only on /analyze (100 KB cap); files capped at 5 MB, read in memory and never saved
 - PDFs: must start with %PDF-, encrypted ones refused, at most 50 pages read, text only
+- .eml files are decoded first (base64, HTML), so the rules see what the reader sees
 - the email text is never logged or saved
-- debug off, listens on 127.0.0.1 (this machine only)
+- debug off, listens on 127.0.0.1 (this machine only) unless KS_HOST says otherwise (Docker)
 """
 
 import io
+import os
 
 from flask import Flask, jsonify, request
 from pypdf import PdfReader
 
 from nimbusguard.detector import detect, verified_senders
+from nimbusguard.guidance import guidance, nist_risk
+from nimbusguard.eml_reader import eml_text
 from nimbusguard.input_parser import MAX_FILE_SIZE_BYTES, MAX_TEXT_LENGTH, validate_input
+from nimbusguard.ml_model import status_notice
 from nimbusguard.scorer import score_findings
 
 app = Flask(__name__)
@@ -66,10 +71,15 @@ def analyze():
 def verdict(text: str) -> dict:
     """Run detect + score and shape the answer the page and the API share."""
     result = score_findings(detect(text), verified_senders(text))
+    help_ = guidance(result["tier_status"], result["findings"])   # FR-17 actions + FR-18 lessons
     return dict(
+        actions=help_["actions"],
+        lessons=help_["lessons"],
+        nist=nist_risk(result["tier_status"], help_["lessons"]),   # right-hand dial (SP 800-30)
         tier=result["tier_status"],
         score=result["total_score"],
         message=result.get("message"),
+        notice=status_notice(),        # FR-24: set when part of the tool is switched off, else null
         findings=[{
             "rule_id": f.rule_id,
             "severity": f.severity.value,
@@ -95,6 +105,11 @@ def analyze_file():
         text, problem = pdf_text(raw)
         if problem:
             return jsonify(error=problem), 400
+    elif name.endswith(".eml"):
+        try:
+            text = eml_text(raw)
+        except Exception:                               # broken or hostile email: refuse, don't crash
+            return jsonify(error="That email file could not be read."), 400
     else:
         text = raw.decode("utf-8", errors="replace")
 
@@ -125,6 +140,6 @@ def pdf_text(raw: bytes):
 
 
 if __name__ == "__main__":
-    # 127.0.0.1 = only this computer can reach it; debug off so errors never show code to the user
-    app.run(host="127.0.0.1", port=5000, debug=False)
-    
+    # 127.0.0.1 = only this computer can reach it; debug off so errors never show code to the user.
+    # Inside a container 127.0.0.1 is the container itself, so the Dockerfile sets KS_HOST=0.0.0.0.
+    app.run(host=os.environ.get("KS_HOST", "127.0.0.1"), port=5000, debug=False)

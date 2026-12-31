@@ -89,3 +89,16 @@ def test_fake_pdf_is_refused():
 
 def test_wrong_file_type_is_refused():
     assert _upload(b"#!/bin/sh\necho hi", "run.sh").status_code == 400
+
+
+def test_answer_includes_actions_and_lessons_for_both_audiences():
+    body = client().post("/analyze", json={"text": PHISH}).get_json()
+    assert body["actions"]["public"] and body["actions"]["pro"]
+    assert body["lessons"], "a phishing email should come with at least one lesson"
+    for lesson in body["lessons"]:
+        assert lesson["public"] and lesson["pro"] and lesson["rules"]
+
+
+def test_verdict_has_nist_risk():
+    r = client().post("/analyze", json={"text": "URGENT: verify your password within 24 hours at http://paypa1-secure.com/login"})
+    assert r.get_json()["nist"]["level"] in {"Very Low", "Low", "Moderate", "High", "Very High"}

@@ -629,37 +629,53 @@ BASELINE_RULES = {
 # Kept small on purpose -- add more as research expands.
 # ---------------------------------------------------------------------------
 
-#brand keyword -> real domains that brand owns. A domain that mentions the brand
-#but isn't one of these is a lookalike (NG-R005) or a spoofed sender (NG-R003).
-OFFICIAL_DOMAINS = {
-    "paypal":    ["paypal.com"],
-    "microsoft": ["microsoft.com", "live.com", "outlook.com", "office.com"],
-    "apple":     ["apple.com", "icloud.com"],
-    "amazon":    ["amazon.com", "amzn.com", "amzn.to"],
-    "google":    ["google.com", "gmail.com", "googlegroups.com", "googlecode.com",
-                  "google-analytics.com", "googleusercontent.com"],   #tuning set: real Google domains were being flagged
-    "netflix":   ["netflix.com"],
-    "usps":      ["usps.com"],          #Billy, Dec 21 2026: delivery brands scammers fake most
-    "ups":       ["ups.com"],
-    #Billy, Dec 21 2026: banks -- real senders seen in his inbox:
-    #  USAA.customer.service@mailcenter.usaa.com, Insurance@mem.usaa.com, notice@email.navyfederal.org
-    "usaa":        ["usaa.com"],
-    "navyfederal": ["navyfederal.org"],
-    "chase":       ["chase.com"],
-    #Billy, Dec 21 2026: brands faked in the sender NAME in the tuning set's missed emails
-    "americanexpress": ["americanexpress.com", "aexp.com"],
-    "wellsfargo":      ["wellsfargo.com"],
-    "bankofamerica":   ["bankofamerica.com", "bofa.com"],
-    "capitalone":      ["capitalone.com"],
+#The reviewed brand list (data/official_domains.json, kept by `python -m nimbusguard.brand_updater`)
+#is the main source of real brand domains. Most names there turn into the detector's keyword by
+#dropping spaces ("Wells Fargo" -> wellsfargo); these two need a shorter keyword.
+BRAND_KEYWORDS = {"JPMorgan Chase": "chase", "Navy Federal Credit Union": "navyfederal"}
+
+#Real company domains that are not on the reviewed list yet. Without them, genuine mail
+#(DocuSign sends from docusign.net) would be flagged as fake. To retire a line here,
+#add the domain to the reviewed list first.
+EXTRA_DOMAINS = {
+    "microsoft":       ["office.com"],
+    "amazon":          ["amzn.com", "amzn.to"],
+    "google":          ["googlegroups.com", "googlecode.com", "google-analytics.com", "googleusercontent.com"],
+    "americanexpress": ["aexp.com"],
+    "bankofamerica":   ["bofa.com"],
+    "dropbox":         ["dropboxmail.com"],
+    "docusign":        ["docusign.net"],
+    "facebook":        ["facebookmail.com"],    #Facebook's notification emails
+    #Yahoo's own country mailboxes; two real ones in the tuning set were flagged without these
+    "yahoo":           ["yahoo.co.uk", "yahoo.com.br", "yahoo.ca", "yahoo.fr", "yahoo.de", "yahoo.es", "yahoo.it",
+                        "yahoo.co.in", "yahoo.in", "yahoo.com.au", "yahoo.com.mx", "yahoo.co.jp"],
+    #whole brands the reviewed list doesn't have
+    "usps":            ["usps.com"],
     "citibank":        ["citi.com", "citibank.com"],
-    "dropbox":         ["dropbox.com", "dropboxmail.com"],
-    "docusign":        ["docusign.com", "docusign.net"],
-    "adobe":           ["adobe.com"],
-    "fedex":           ["fedex.com"],
-    "dhl":             ["dhl.com"],
-    "ebay":            ["ebay.com"],
     "irs":             ["irs.gov"],
 }
+
+
+def load_official_domains(path: Path = DATA_DIR / "official_domains.json") -> dict:
+    """
+    Brand keyword -> real domains that brand owns. A domain that mentions the brand
+    but isn't one of these is a lookalike (NG-R005) or a spoofed sender (NG-R003).
+    Uses approved domains only: "pending" and "rejected" ones are never trusted.
+    A missing or broken file stops the program, because running without the list
+    would quietly miss fake brands.
+    """
+    official = {}
+    for name, entry in json.loads(path.read_text(encoding="utf-8"))["brands"].items():
+        if entry.get("domains"):
+            keyword = BRAND_KEYWORDS.get(name) or re.sub(r"[^a-z0-9]", "", name.lower())
+            official[keyword] = list(entry["domains"])
+    for keyword, domains in EXTRA_DOMAINS.items():
+        known = official.setdefault(keyword, [])
+        known.extend(d for d in domains if d not in known)
+    return official
+
+
+OFFICIAL_DOMAINS = load_official_domains()
 
 #some brand names hide inside normal words ("ups" in groups, "chase" in purchase),
 #so these must be their own word: ups-delivery.com yes, groups.google.com no
