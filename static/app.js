@@ -25,8 +25,8 @@ $("file").addEventListener("change", () => {
   $("error").hidden = true;
   if (!/\.(txt|eml|pdf)$/i.test(f.name)) return showError("Only .txt, .eml and .pdf files can be checked.");
   if (f.size > 5 * 1024 * 1024) return showError("That file is larger than 5 MB.");
-  if (/\.pdf$/i.test(f.name)) return checkPdf(f);   // PDFs are read on the server (in memory, never saved)
-  const reader = new FileReader();             // read in the browser; the file itself is never uploaded
+  if (/\.(pdf|eml)$/i.test(f.name)) return checkFile(f);   // read on the server (in memory, never saved): PDFs, and emails that need decoding
+  const reader = new FileReader();             // .txt is read in the browser; the file itself is never uploaded
   reader.onload = () => {
     $("msg").value = String(reader.result).slice(0, MAX);
     $("msg").dispatchEvent(new Event("input"));
@@ -57,7 +57,7 @@ $("check").addEventListener("click", async () => {
   }
 });
 
-async function checkPdf(f) {
+async function checkFile(f) {
   $("result").hidden = true;
   $("msg").value = "";
   $("msg").dispatchEvent(new Event("input"));
@@ -69,7 +69,7 @@ async function checkPdf(f) {
     const body = await r.json().catch(() => ({}));
     if (!r.ok) return showError(body.error || `The check failed (${r.status}).`);
     showResult(body);
-    if (body.truncated) showError("The PDF was longer than 10,000 characters, so only the start was checked.");
+    if (body.truncated) showError("The file was longer than 10,000 characters, so only the start was checked.");
   } catch {
     showError("Could not reach the checker. Is app.py running?");
   } finally {
@@ -83,8 +83,12 @@ function showResult(res) {
   $("tier").textContent = res.tier;
   $("tier").className = "tier " + String(res.tier).split(" ")[0];
   drawDash(res);
+  // FR-24: when part of the tool is off, say so and don't show a clean result in green
+  const clean = /^(NO WARNING SIGNS|VERY LOW)$/.test(res.tier);
+  $("tier").textContent = res.notice ? `${res.tier} (LIMITED CHECK)` : res.tier;
+  $("tier").className = "tier " + (res.notice && clean ? "MODERATE" : String(res.tier).split(" ")[0]);
   $("score").textContent = `Risk score: ${res.score}`;
-  $("message").textContent = res.message || "";
+  $("message").textContent = [res.notice, res.message].filter(Boolean).join(" ");
   const list = $("findings");
   list.replaceChildren();
   for (const f of res.findings) {

@@ -1,6 +1,7 @@
 # CI/CD for Kintoun-Shomer
 # CI: every push and pull request runs the test suite.
-# CD: when tests pass on the main working branch, build a Docker image
+#     It also builds the Docker image and starts it, so a broken image is never published.
+# CD: when both pass on the main working branch, build a Docker image
 #     and publish it to GitHub Container Registry (ghcr.io).
 name: CI/CD
 
@@ -27,9 +28,30 @@ jobs:
       - name: Run pytest
         run: pytest -v
 
+  image:
+    name: Build and start Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -t shomer-test .
+      - name: Command line flags a phishing link
+        run: |
+          docker run --rm shomer-test "verify your account immediately at http://paypa1-secure.com/login" | tee out.txt
+          grep -q NG-R005 out.txt
+      - name: Web page starts and checks a message
+        run: |
+          docker run -d --name web -p 127.0.0.1:5000:5000 --entrypoint python shomer-test app.py
+          curl -fsS --retry 10 --retry-delay 2 --retry-all-errors -o /dev/null http://127.0.0.1:5000/
+          curl -fsS --json '{"text": "verify your account at http://paypa1-secure.com/login"}' http://127.0.0.1:5000/analyze | tee out.json
+          grep -q NG-R005 out.json
+      - name: Show the web log if something failed
+        if: failure()
+        run: docker logs web || true
+
   publish:
     name: Build and publish Docker image
-    needs: test
+    needs: [test, image]
     if: github.event_name == 'push' && github.ref == 'refs/heads/detector-rules'
     runs-on: ubuntu-latest
     permissions:
