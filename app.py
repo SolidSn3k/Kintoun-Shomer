@@ -18,6 +18,7 @@ from flask import Flask, jsonify, request
 from pypdf import PdfReader
 
 from nimbusguard.detector import detect, verified_senders
+from nimbusguard.guidance import guidance, nist_risk
 from nimbusguard.input_parser import MAX_FILE_SIZE_BYTES, MAX_TEXT_LENGTH, validate_input
 from nimbusguard.scorer import score_findings
 
@@ -66,7 +67,11 @@ def analyze():
 def verdict(text: str) -> dict:
     """Run detect + score and shape the answer the page and the API share."""
     result = score_findings(detect(text), verified_senders(text))
+    help_ = guidance(result["tier_status"], result["findings"])   # FR-17 actions + FR-18 lessons
     return dict(
+        actions=help_["actions"],
+        lessons=help_["lessons"],
+        nist=nist_risk(result["tier_status"], help_["lessons"]),   # right-hand dial (SP 800-30)
         tier=result["tier_status"],
         score=result["total_score"],
         message=result.get("message"),
